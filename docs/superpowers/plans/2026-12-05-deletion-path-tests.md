@@ -24,8 +24,10 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
 
 ## Global Constraints
 
-- Every `swift` and `xcodebuild` command runs outside the agent sandbox, prefixed with
-  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+- Every `swift`, `xcodebuild` and `mise exec -- xcodegen` command, and
+  `scripts/tests/test-release-dry-run` (its scenario a signs with the keychain), runs outside the
+  agent sandbox, prefixed with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. A
+  failure inside the sandbox says nothing about the code or the signing identity.
 - `MuninnCore` stays dependency-free (Foundation only). Swift 5 language mode in every target.
 - Swift code uses `AppIdentity.bundleIdentifier` for a log subsystem, never the literal.
 - Every `xcodebuild` that compiles passes `-derivedDataPath build/dd.noindex`.
@@ -152,12 +154,13 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
     `store.exists(id)` is false.
   - `deletesWithoutErrorWhenTheFolderIsAlreadyGone`: no `create`; both tracks `.missing`; returns
     `.deleted`.
-  - `keepsAndFinishesAMeetingWithAudio`: `.mic` `.frames(4_800)`, `.system` `.missing`; the mic
-    file's modification date set to `startedAt + 60`; returns `.finished(m)` with
-    `m.status == .transcribing` and `m.endedAt == startedAt + 60`; the folder exists and
-    `store.load(id)` equals `m`.
-  - `neverEndsBeforeTheMeetingStarted`: as above with the date set to `startedAt - 60`;
-    `m.endedAt == startedAt`.
+  - `keepsAndFinishesAMeetingWithAudio`: `.mic` `.frames(0)` with its file dated
+    `startedAt + 30`, `.system` `.frames(4_800)` with its file dated `startedAt + 60` (a call with
+    the microphone muted); returns `.finished(m)` with `m.status == .transcribing` and
+    `m.endedAt == startedAt + 60`, the newest of the two; the folder exists and `store.load(id)`
+    equals `m`.
+  - `neverEndsBeforeTheMeetingStarted`: `.mic` `.frames(4_800)` dated `startedAt - 60`, `.system`
+    `.missing`; `m.endedAt == startedAt`.
   - `keepsAnUnreadableTrackAndExplainsTheQuit`: `.mic` `.unreadable`, `.system` `.missing`,
     cause `.quit`; returns `.unreadable(m)` with
     `m.status == .failed(Problems.recordingUnreadable(.quit, details: ProblemDetails(stage: .recording)))`;
@@ -166,8 +169,9 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
     `.unreadable`, cause `.endedBeforeStart`; returns `.unreadable(m)` with the
     `.endedBeforeStart` problem; the folder exists.
   - `throwsTheDecisionWhenTheMeetingFileIsMissing`: create the folder and `audio/mic.caf` by hand,
-    no `meeting.json`; `.mic` `.frames(4_800)`; `settle` throws a `Failure` with
-    `decision == .transcribe`; the folder still exists.
+    no `meeting.json`; `.mic` `.frames(4_800)`; `let failure = #expect(throws:
+    InterruptedRecording.Failure.self) { … }` and `failure?.decision == .transcribe`; the folder
+    still exists.
   In `ProblemTests.swift`: add `Problems.recordingUnreadable(.endedBeforeStart)` to the catalogue
   list, its row `(Problems.recordingUnreadable(.endedBeforeStart), .problem, [])` to the table, and
   `explainsAnUnreadableRecordingByItsCause`, which expects each cause's explanation to equal the
@@ -205,8 +209,8 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
   Expected: all pass.
 
 - [ ] **Step 6: Revert checks.** (a) Make `.transcribe` delete the folder and return `.deleted`; see
-  `keepsAndFinishesAMeetingWithAudio` fail; restore. (b) Rethrow the store's error unwrapped (an
-  untyped `throws` for the check); see `throwsTheDecisionWhenTheMeetingFileIsMissing` fail;
+  `keepsAndFinishesAMeetingWithAudio` fail; restore. (b) Throw the `.transcribe` path's store error
+  as `Failure(decision: .delete, …)`; see `throwsTheDecisionWhenTheMeetingFileIsMissing` fail;
   restore.
 
 - [ ] **Step 7: Commit** the four files: "Settle interrupted recordings through one tested
@@ -227,7 +231,8 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
 - Consumes: `InterruptedRecording.settle`, `.Cause`, `.Settled`, `.Failure` (Task 2);
   `TrackProbe.probe` (Task 1).
 - Produces: `AppModel.settleInterrupted(_ id: MeetingID, cause: InterruptedRecording.Cause) throws(InterruptedRecording.Failure) -> InterruptedRecording.Settled`
-  (`@discardableResult`, in `AppModel.swift`).
+  in `AppModel.swift`, without `@discardableResult`: a caller that ignores a kept meeting gets a
+  warning.
 
 - [ ] **Step 1: Add `AppModel.settleInterrupted`** in `AppModel.swift`: calls
   `InterruptedRecording.settle(id, in: store, cause: cause, probe: TrackProbe.probe)`; on `.deleted`
@@ -272,11 +277,12 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
 
 - [ ] **Step 6: Check.**
   Run: `rg 'store\.delete' Muninn` — Expected: no output.
-  Run: `mise exec -- xcodegen generate`, then
-  `xcodebuild -project Muninn.xcodeproj -scheme Muninn -configuration Debug -derivedDataPath build/dd.noindex -quiet build CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`
-  — Expected: exit 0, no warnings from the changed files.
-  Run: `/usr/bin/python3 -m unittest discover -s scripts/tests -p 'test_*.py'` — Expected: OK
-  (the changelog tool accepts the entry).
+  Run: `mise exec -- xcodegen generate`, then the signed Debug build
+  `xcodebuild -project Muninn.xcodeproj -scheme Muninn -configuration Debug -derivedDataPath build/dd.noindex -quiet build`
+  (never an ad hoc build into `build/dd.noindex`) — Expected: exit 0, no warnings from the changed
+  files.
+  Run: `/usr/bin/python3 scripts/changelog.py check-unreleased` — Expected: exit 0 (it exits 1
+  when `[Unreleased]` has no entry).
 
 - [ ] **Step 7: Commit** the three files: "Delete a meeting on its own only through settle".
 
@@ -303,18 +309,26 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
   example `Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: …, waiting: …).title`,
   `Problems.claudeBusy().title`, `Problems.keychainUnreadable().title`,
   `Problems.signInUnreadable(account: "Work").title`, `Problems.diarisationDegraded(mode: …).title`.
-  Literals that are not Problem copy stay: Activity info lines ("Recap written by …",
-  "Transcribed …"), the reachability "… answering again" lines, meeting titles, details fields.
-  An assertion that tests the wording itself rather than which Problem the code picked (a
-  `hasSuffix`/`contains` on copy, a copy that no factory call reproduces) moves to `ProblemTests`
-  as a literal there (spec decision 6); name each move in the commit message.
+  - A positive `contains`/`hasSuffix` that checks an argument or a wrapper reached the text becomes
+    equality with the factory called with those arguments: for example
+    `ProblemTranslatorTests` lines 66 and 68 become `== Problems.speechModelUnavailable(model:
+    "parakeet").explanation` and `(model: "the speech model")`, line 88 the
+    `Problems.modelNotInstalled(…)` explanation, `PipelineTests` line 1314 the
+    `Problems.regenerationFailed(…)` explanation for the failure the test injects.
+  - Negative leak and redaction checks stay exactly as they are (`!contains("sk-ant-api03")`,
+    `contains(Redaction.marker)`, `!contains("SummarizerFailure")` and the like), beside the new
+    equality where there is one.
+  - Literals that are not Problem copy stay: Activity info lines ("Recap written by …",
+    "Transcribed …"), the reachability "… answering again" lines, meeting titles, details fields.
+  - Only an assertion whose value no factory call reproduces moves to `ProblemTests`, as a literal
+    there (spec decision 6); name each move in the commit message.
 
 - [ ] **Step 2: Delete the three `SmokeTests.swift` files.**
 
 - [ ] **Step 3: Check.**
   Run: `swift test --package-path Packages/MuninnCore` and
-  `swift test --package-path Packages/MuninnPlatform` — Expected: all pass, the totals lower by
-  exactly the three smoke tests plus any moved assertions' own tests.
+  `swift test --package-path Packages/MuninnPlatform` — Expected: all pass; against the counts
+  taken just before this task, three fewer tests, plus one per test added to `ProblemTests`.
   Run: `rg -F -e "Ollama isn't running on This Mac" -e "Claude is busy right now" -e "The model server on This Mac isn't running" Packages/MuninnCore/Tests Packages/MuninnPlatform/Tests`
   — Expected: hits only in `ProblemTests.swift`.
   Run: `fd SmokeTests.swift Packages` — Expected: no output.
@@ -326,8 +340,9 @@ MuninnPlatform, XcodeGen, AVFoundation; bash 3.2 for the test script.
 
 ### Task 5: One real build in the release dry-run suite
 
-**Depends on:** Task 1, Task 2, Task 3, Task 4 (scenario a builds the working tree, so the suite
-runs on the finished code)
+**Depends on:** Task 1, Task 2, Task 3 (scenario a builds the app from the working tree, so the
+suite runs on the finished app code; Task 4 changes only package tests, which that build does not
+compile)
 
 **Files:**
 - Modify: `scripts/tests/test-release-dry-run` (stubs near lines 275-310, `new_scenario` at 315,
@@ -336,6 +351,9 @@ runs on the finished code)
 **Interfaces:**
 - Consumes: `$fast_build`, `new_scenario <name> [--fast]`, `run_release`, `fail`, `$STUB_DIR`, `$dir`.
 - Produces: `$base_path`, `$fast_guard`.
+
+- [ ] **Step 0: Baseline (done before Task 1).** On the branch at `bde820f`, whose code equals
+  `main`'s: `475 of 475 cases passed`, `real 686.40` seconds. Nothing to run.
 
 - [ ] **Step 1: Add the guard.** After `export PATH="$bin:$PATH"` set `base_path="$PATH"`. Beside
   the other stubs add `fast_guard="$work/fast-guard"` with an `xcodebuild` that prints `Xcode stub`
@@ -358,15 +376,16 @@ runs on the finished code)
 - [ ] **Step 4: Revert check.** Drop the prefix from d's first `run_release` (`publish`), run the
   suite, see `FAIL publish: a --fast scenario reached a real build` and a non-zero exit; restore.
 
-- [ ] **Step 5: Commit** the script: "Run the dry-run suite's resume and publish scenarios on the
-  fast build".
+- [ ] **Step 5: Commit** the script: "Run four release scenarios on the fast build behind a real-build
+  guard".
 
 ## Final verification (the controller, on the last commit)
 
 - `swift test --package-path Packages/MuninnCore` and `swift test --package-path Packages/MuninnPlatform`:
   record passed/total.
 - `/usr/bin/python3 -m unittest discover -s scripts/tests -p 'test_*.py'` and
-  `scripts/tests/test-release-dry-run`: pass; the dry-run's wall time against the baseline taken on
-  `main`'s code before Task 1.
+  `scripts/tests/test-release-dry-run`: pass; the dry-run's wall time against Task 5 Step 0's
+  baseline.
+- `/usr/bin/python3 scripts/changelog.py check-unreleased`: exit 0.
 - The Debug build of Task 3 Step 6.
 - `rg 'store\.delete' Muninn` and Task 4's `rg`/`fd` checks: as expected.

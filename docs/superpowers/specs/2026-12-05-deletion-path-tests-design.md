@@ -230,8 +230,8 @@ runs on I1's final commit.
 
 ## Decisions made without you
 
-1. **Who reviewed this spec.** The usual cross-model spec review was unavailable (review
-   `xr-1796504178-0ef04553`, recorded as out of usage), so an independent model review stood in.
+1. **Who reviewed this spec.** The usual cross-model spec review was unavailable (its reviewer was
+   out of usage on 2026-12-05), so an independent model review stood in.
    It reviewed the spec cold in four rounds and approved; its last two minor findings (a test for
    `Failure`, and translating the store's error rather than the wrapper) are folded in above.
    Reverse by running the cross-model review on this spec once it is available.
