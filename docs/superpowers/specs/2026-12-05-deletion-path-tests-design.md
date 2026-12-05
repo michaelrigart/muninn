@@ -40,10 +40,10 @@ Hulder, Linger, Tafl and Skald. Their increments reference this document by forg
      running on This Mac", "Claude is busy right now" and "The model server on This Mac isn't
      running" finds them only in ProblemTests; `fd SmokeTests.swift Packages` finds nothing.
   4. In Muninn's `scripts/tests/test-release-dry-run`, scenarios c, d, d2 and i are `--fast` and
-     each of their eight `run_release` calls runs with a stub `xcodebuild`; `run_release` fails the
-     suite when a `--fast` scenario would reach a real `xcodebuild` (revert check: dropping one
-     stub prefix fails the suite); scenario a is the only real signed build; the suite passes; the
-     PR records its wall time before and after.
+     each of their eight `run_release` calls runs with a stub `xcodebuild`; a `--fast` scenario
+     that reaches a real build fails the suite with a named message (revert check: dropping the
+     stub prefix from d's first `run_release` fails the suite); scenario a is the only real signed
+     build; the suite passes; the PR records its wall time before and after.
   5. Hulder, Linger, Tafl and Skald carry the same change to their `test-release-dry-run`, each
      suite passing, each in a pull request of its own.
   6. On I1's final commit the MuninnCore and MuninnPlatform suites, the script tests and the Debug
@@ -128,19 +128,27 @@ TrackProbe) throws -> Settled` in `Pipeline/`, next to `LaunchRecovery`:
   `store.update`, returns `.finished(Meeting)`.
 - `.markUnreadable`: status `.failed(Problems.recordingUnreadable(cause, …))` and the same
   `endedAt`, returns `.unreadable(Meeting)`.
-- `Cause` is `.quit` (launch recovery) or `.stoppedWhileStarting` (the controller). It picks the
-  unreadable explanation: `.quit` keeps today's "Muninn quit while recording, and the audio files
-  can't be opened."; `.stoppedWhileStarting` reads "The recording was stopped while it was
-  starting, and the audio files can't be opened."
+- `Cause` is `.quit` (launch recovery) or `.endedBeforeStart` (the controller's three sites). It
+  picks the unreadable explanation: `.quit` keeps today's "Muninn quit while recording, and the
+  audio files can't be opened."; `.endedBeforeStart` reads "The recording ended before it had
+  started, and the audio files can't be opened."
+- It throws what the store throws; it records no Activity entry.
 
-`LaunchRecovery.decide` and its table tests stay. The callers keep what is theirs: `AppModel`
-wraps `settle` with `TrackProbe.probe`, applies the returned meeting to its list or removes the
-deleted one, and records its Activity entries; `recoverInterruptedMeetings` collects the finished
-ids as today. `RecordingController` calls the same wrapper at its three not-started sites: the
-not-started branch of `performStop` (files closed by the `session.stop()` it has already awaited),
-the process-tap failure after the call ended and `discardPending` (files closed by
-`RecordingSession.abortStart()` before `start()` threw). A finished meeting is processed as a
-stopped recording is today. Started recordings never go through `settle`.
+`LaunchRecovery.decide` and its table tests stay. `AppModel` wraps `settle` with
+`TrackProbe.probe` and applies the returned meeting to its list, or removes the deleted one, and
+lets the error through. Each caller keeps what is its own today:
+
+- `recoverInterruptedMeetings` passes `.quit`, records today's Activity entries ("Removed an empty
+  interrupted recording", "Recovered an interrupted recording"), collects the finished ids and
+  logs an error, as today.
+- `RecordingController` passes `.endedBeforeStart` at its three not-started sites: the not-started
+  branch of `performStop` (files closed by the `session.stop()` it has already awaited), the
+  process-tap failure after the call ended, and `discardPending` (both with files closed by
+  `RecordingSession.abortStart()` before `start()` threw). It records no Activity entry for a
+  deletion, as `discard` does not today; a kept meeting is recorded and processed as a stopped
+  recording is; an error becomes today's `.deletingMeeting` notice.
+
+Started recordings never go through `settle`.
 
 Visible change: a stop pressed while `session.start()` is still running, after it has written some
 audio, now keeps that short meeting and transcribes it instead of deleting it. CHANGELOG, under
@@ -169,10 +177,15 @@ and MuninnSpeechTests; each target keeps other tests.
 Today seven `run_release` calls build for real: scenario a, c3 and its rerun, d and its resume, d2
 and i. Scenarios c (`resume`), d (`publish`), d2 (`incomplete`) and i (`oldrelease`) call
 `new_scenario … --fast`, and all eight of their `run_release` calls run with
-`PATH="$fast_build:$PATH"`, as about twenty scenarios already do. `new_scenario` records whether
-the scenario is `--fast`, and `run_release` fails the suite with a named message when a `--fast`
-scenario's `xcodebuild` resolves outside the suite's stub folders, so a missing prefix cannot leave
-a real build in place. Scenario a stays the one real signed Release build and `brew style` run.
+`PATH="$fast_build:$PATH"`, as about twenty scenarios already do. A `--fast` `new_scenario` puts a
+guard folder at the front of the suite's base `PATH`, and a scenario without `--fast` restores the
+base `PATH`. The guard's `xcodebuild` answers `-version`, so the release script's Xcode check
+still passes, and on anything else prints that a `--fast` scenario reached a real build and exits
+1, so a missing prefix cannot leave a real build in place. A call's own stub prefix
+(`$fast_build`, `$failing_build`, `$failing_xcodebuild`) is prepended later and wins; the `--fast`
+calls that stop before the build step (`branch-exists`, `pushfail`, `create-fails`,
+`merge-fails`, `view-*`, `commit-fails`, `commit-edits`) need no change. Scenario a stays the one
+real signed Release build and `brew style` run.
 The four scenarios' assertions are about tags, pull requests, assets, checksums and the cask; none
 reads the built app's signature. `scripts/release` is not changed. The PR records the suite's wall
 time on `main` and on the branch.
@@ -188,7 +201,7 @@ and path and lists only their differences. Each opens its own pull request; Muni
 - **I1 — Muninn** (about 140 lines of non-test code): sections 1 to 4. It merges alone because
   every change is local to Muninn and the suites pass on it.
 - **I2 — Hulder**, **I3 — Linger**, **I4 — Tafl**, **I5 — Skald** (0 lines of non-test code each;
-  about 15 lines of test script and a plan): section 5. Each merges alone because it changes only
+  about 20 lines of test script and a plan): section 5. Each merges alone because it changes only
   its own repository's test script. Each starts once I1's dry-run suite passes on I1's branch.
 
 ## Non-goals
