@@ -132,7 +132,9 @@ TrackProbe) throws -> Settled` in `Pipeline/`, next to `LaunchRecovery`:
   picks the unreadable explanation: `.quit` keeps today's "Muninn quit while recording, and the
   audio files can't be opened."; `.endedBeforeStart` reads "The recording ended before it had
   started, and the audio files can't be opened."
-- It throws what the store throws; it records no Activity entry.
+- A store failure is thrown as `InterruptedRecording.Failure`, which carries the decision it was
+  carrying out and the store's error, so a caller can tell a failed delete from a failed save. It
+  records no Activity entry.
 
 `LaunchRecovery.decide` and its table tests stay. `AppModel` wraps `settle` with
 `TrackProbe.probe` and applies the returned meeting to its list, or removes the deleted one, and
@@ -146,7 +148,9 @@ lets the error through. Each caller keeps what is its own today:
   process-tap failure after the call ended, and `discardPending` (both with files closed by
   `RecordingSession.abortStart()` before `start()` threw). It records no Activity entry for a
   deletion, as `discard` does not today; a kept meeting is recorded and processed as a stopped
-  recording is; an error becomes today's `.deletingMeeting` notice.
+  recording is. A failed delete becomes today's `.deletingMeeting` notice; a failed save becomes
+  the notice the started branch posts today (`ProblemContext(stage: .recording, subject: "the end
+  of the recording")`), never a delete message.
 
 Started recordings never go through `settle`.
 
