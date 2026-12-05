@@ -577,3 +577,66 @@ private func drain(
     pipeline.process(makeBuffer(sampleRate: 16_000, frames: 16_000) { _ in 0.5 }, hostTime: ticks(100))
     #expect(pipeline.framesWritten == 8_000)
 }
+
+private func writeSine(to url: URL, channels: Int, appends: Int, copyingTo copy: URL? = nil) throws {
+    let writer = try TrackWriter(url: url, sampleRate: 48_000, channels: channels)
+    for _ in 0..<appends {
+        try writer.append(makeBuffer(sampleRate: 48_000, frames: 480, channels: channels) { sin(Float($0) * 2 * .pi * 440 / 48_000) })
+    }
+    if let copy { try FileManager.default.copyItem(at: url, to: copy) }
+    writer.close()
+}
+
+@Test func probeCountsFramesInACopyTakenBeforeClose() throws {
+    let url = tempURL(), copy = tempURL()
+    defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: copy) }
+    try writeSine(to: url, channels: 1, appends: 10, copyingTo: copy)
+    #expect(TrackProbe.probe(copy) == .frames(4_800))
+}
+
+@Test func probeCountsFramesInAStereoCopyTakenBeforeClose() throws {
+    let url = tempURL(), copy = tempURL()
+    defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: copy) }
+    try writeSine(to: url, channels: 2, appends: 9, copyingTo: copy)
+    #expect(TrackProbe.probe(copy) == .frames(4_320))
+}
+
+@Test func probeCountsWhatATruncatedCopyStillHolds() throws {
+    let url = tempURL(), copy = tempURL()
+    defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: copy) }
+    try writeSine(to: url, channels: 1, appends: 10, copyingTo: copy)
+    let handle = try FileHandle(forWritingTo: copy)
+    let size = try handle.seekToEnd()
+    try handle.truncate(atOffset: size - 4_000)
+    try handle.close()
+    guard case .frames(let n) = TrackProbe.probe(copy) else {
+        Issue.record("the truncated copy did not open")
+        return
+    }
+    #expect(0 < n && n < 4_800)
+}
+
+@Test func probeReportsAHeaderOnlyFileAsEmpty() throws {
+    let url = tempURL()
+    defer { try? FileManager.default.removeItem(at: url) }
+    try TrackWriter(url: url, sampleRate: 48_000, channels: 1).close()
+    #expect(TrackProbe.probe(url) == .frames(0))
+}
+
+@Test func probeReportsANonexistentFileAsMissing() {
+    #expect(TrackProbe.probe(tempURL()) == .missing)
+}
+
+@Test func probeReportsAZeroByteFileAsUnreadable() throws {
+    let url = tempURL()
+    defer { try? FileManager.default.removeItem(at: url) }
+    try Data().write(to: url)
+    #expect(TrackProbe.probe(url) == .unreadable)
+}
+
+@Test func probeReportsBytesThatAreNotAudioAsUnreadable() throws {
+    let url = tempURL()
+    defer { try? FileManager.default.removeItem(at: url) }
+    try Data("not a caf file".utf8).write(to: url)
+    #expect(TrackProbe.probe(url) == .unreadable)
+}
