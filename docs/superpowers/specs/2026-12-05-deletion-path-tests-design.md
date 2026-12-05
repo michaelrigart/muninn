@@ -231,8 +231,9 @@ runs on I1's final commit.
 ## Decisions made without you
 
 1. **Who reviewed this spec.** The usual cross-model spec review was unavailable on 2026-12-05,
-   so an independent model review stood in. It reviewed the spec cold in four rounds and approved; its last two minor findings (a test for
-   `Failure`, and translating the store's error rather than the wrapper) are folded in above.
+   so an independent model review stood in. It reviewed the spec cold in four rounds and
+   approved; its last two minor findings (a test for `Failure`, and translating the store's error
+   rather than the wrapper) are folded in above.
    Reverse by running the cross-model review on this spec once it is available.
 2. **Who reviewed I1's plan.** The cross-model plan review was unavailable as well, so
    the same kind of independent model review stood in. It asked for seven changes in its first
