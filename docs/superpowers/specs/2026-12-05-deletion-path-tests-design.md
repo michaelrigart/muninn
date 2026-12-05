@@ -150,7 +150,9 @@ lets the error through. Each caller keeps what is its own today:
   deletion, as `discard` does not today; a kept meeting is recorded and processed as a stopped
   recording is. A failed delete becomes today's `.deletingMeeting` notice; a failed save becomes
   the notice the started branch posts today (`ProblemContext(stage: .recording, subject: "the end
-  of the recording")`), never a delete message.
+  of the recording")`), never a delete message. Both notices are translated from the store's
+  error that `Failure` carries, not from `Failure` itself, so the disk-write wording still
+  applies.
 
 Started recordings never go through `settle`.
 
@@ -161,7 +163,9 @@ audio, now keeps that short meeting and transcribes it instead of deleting it. C
 Tests: `InterruptedRecording` in MuninnCoreTests with a temporary `MeetingStore`, as StorageTests
 and PipelineTests build one, and a stub probe: all missing, all empty, empty and missing → folder
 gone; one track with audio → folder kept, status finished, `endedAt` from the file; one unreadable
-(alone, and beside a track with audio) → folder kept, failed with the cause's explanation. A
+(alone, and beside a track with audio) → folder kept, failed with the cause's explanation; a track
+with audio for a meeting whose `meeting.json` is missing → throws a `Failure` whose decision is
+`.transcribe`, folder kept (revert check: rethrowing the store's error unwrapped fails it). A
 ProblemTests row covers the new explanation. The controller and `AppModel` wrappers are glue
 without a test target; their check is the Debug build, the `rg` in done-when 2 and the review. The
 race window is under a second and is not a manual test.
@@ -223,3 +227,11 @@ above with their revert checks; the `rg` and `fd` checks in done-when 2 and 3; t
 `--fast` guard and its revert check; `scripts/tests/test-release-dry-run` passing in each of the
 five repositories, with its timings in Muninn's PR; and the Core, Platform, script and Debug build
 runs on I1's final commit.
+
+## Decisions made without you
+
+1. **Who reviewed this spec.** The usual cross-model spec review was unavailable (review
+   `xr-1796504178-0ef04553`, recorded as out of usage), so an independent model review stood in.
+   It reviewed the spec cold in four rounds and approved; its last two minor findings (a test for
+   `Failure`, and translating the store's error rather than the wrapper) are folded in above.
+   Reverse by running the cross-model review on this spec once it is available.
