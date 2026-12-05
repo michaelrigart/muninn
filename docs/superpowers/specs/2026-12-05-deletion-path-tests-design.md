@@ -235,3 +235,8 @@ runs on I1's final commit.
    It reviewed the spec cold in four rounds and approved; its last two minor findings (a test for
    `Failure`, and translating the store's error rather than the wrapper) are folded in above.
    Reverse by running the cross-model review on this spec once it is available.
+2. **Who reviewed I1's plan.** The cross-model plan review was unavailable for the same reason, so
+   the same kind of independent model review stood in. It asked for seven changes in its first
+   round (which Problem assertions stay in their suites, a changelog check that reads the file, a
+   signed Debug build, the ending-time test across two tracks, among others) and approved the
+   second. Reverse by running the cross-model review on the plan once it is available.
