@@ -113,6 +113,7 @@ struct InterruptedRecordingTests {
             return
         }
         #expect(kept.status == .failed(Problems.recordingUnreadable(.quit, details: ProblemDetails(stage: .recording))))
+        #expect(kept.endedAt == startedAt + 10)
         #expect(store.exists(id))
     }
 
@@ -120,13 +121,14 @@ struct InterruptedRecordingTests {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = MeetingStore(root: root)
-        try record(store, modified: [.mic: startedAt + 10, .system: startedAt + 10])
+        try record(store, modified: [.mic: startedAt + 10, .system: startedAt + 20])
         let settled = try settle(store, cause: .endedBeforeStart, mic: .frames(4_800), system: .unreadable)
         guard case .unreadable(let kept) = settled else {
             Issue.record("expected .unreadable, got \(settled)")
             return
         }
         #expect(kept.status == .failed(Problems.recordingUnreadable(.endedBeforeStart, details: ProblemDetails(stage: .recording))))
+        #expect(kept.endedAt == startedAt + 20)
         #expect(store.exists(id))
     }
 
