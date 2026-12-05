@@ -41,6 +41,7 @@ import Testing
             Problems.legacyFailure(),
             Problems.legacyEngineNotice(),
             Problems.recordingUnreadable(),
+            Problems.recordingUnreadable(.endedBeforeStart),
             Problems.recordingDidNotStart(),
             Problems.recordingPartlyUnsaved(tracks: "microphone"),
             Problems.recordingTrackStopped(track: "microphone"),
@@ -204,6 +205,7 @@ import Testing
             (Problems.legacyFailure(), .problem, [.tryAgain]),
             (Problems.legacyEngineNotice(), .problem, [.tryAgain, .writeWithAnotherEngine]),
             (Problems.recordingUnreadable(), .problem, []),
+            (Problems.recordingUnreadable(.endedBeforeStart), .problem, []),
             (Problems.recordingDidNotStart(), .problem, []),
             (Problems.recordingPartlyUnsaved(tracks: "t"), .warning, []),
             (Problems.recordingTrackStopped(track: "t"), .problem, []),
@@ -234,6 +236,12 @@ import Testing
             #expect(problem.severity == severity, "\(problem.title)")
             #expect(problem.actions == actions, "\(problem.title)")
         }
+    }
+
+    @Test func explainsAnUnreadableRecordingByItsCause() {
+        #expect(Problems.recordingUnreadable(.quit).explanation == "Muninn quit while recording, and the audio files can't be opened.")
+        #expect(Problems.recordingUnreadable(.endedBeforeStart).explanation == "The recording ended before it had started, and the audio files can't be opened.")
+        #expect(Problems.recordingUnreadable().explanation == Problems.recordingUnreadable(.quit).explanation)
     }
 
     @Test func requestFactsDropQueryAndUserInfo() {
