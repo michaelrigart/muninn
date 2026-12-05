@@ -341,6 +341,7 @@ import Testing
         #expect(problem.severity == .warning)
         #expect(problem.title == refused.problem(in: context).title)
         #expect(problem.explanation == refused.problem(in: context).explanation)
+        #expect(problem.explanation.contains(refused.reason))
         #expect(problem.actions.isEmpty)
     }
 

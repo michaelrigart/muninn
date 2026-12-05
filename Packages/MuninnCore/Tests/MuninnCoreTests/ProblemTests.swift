@@ -101,6 +101,10 @@ import Testing
         #expect(!Problems.modelNotInstalled(model: "m", engine: .studio, api: .openAICompatible).explanation.contains("ollama"))
     }
 
+    @Test func speechModelUnavailableNamesTheModel() {
+        #expect(Problems.speechModelUnavailable(model: "parakeet").explanation.contains("parakeet"))
+    }
+
     @Test func catalogueFollowsTheCopyRules() {
         for problem in allSampleProblems {
             #expect(problem.actions.count <= 3)
