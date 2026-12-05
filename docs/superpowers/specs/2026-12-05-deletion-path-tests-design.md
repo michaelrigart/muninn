@@ -6,7 +6,7 @@
 **Size:** about 140 lines of non-test code in Muninn, all in increment I1: the probe moved into
 MuninnAudio (about 25 added, 12 removed from `AppModel.swift`), `InterruptedRecording` in
 MuninnCore (about 45), `recoverInterruptedMeetings` shrunk onto it (about 30 removed, 12 added),
-the controller's three discard sites routed through it (about 30), the stop-specific unreadable
+the controller's three discard sites routed through it (about 30), the ended-before-start unreadable
 explanation (about 5) and the CHANGELOG entry. Increments I2 to I5 change only test scripts and
 plans. The estimate rests on the code it replaces: `AppModel.recoverInterruptedMeetings` and
 `probe` (55 lines) and `RecordingController.discard`, `discardPending` and the not-started branch
