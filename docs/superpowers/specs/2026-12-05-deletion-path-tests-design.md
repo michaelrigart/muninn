@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05
 **Status:** In progress — PR #9
-**Sign-off:** pending
+**Sign-off:** Michaël Rigart, 2026-12-05: "go"
 **Size:** about 140 lines of non-test code in Muninn, all in increment I1: the probe moved into
 MuninnAudio (about 25 added, 12 removed from `AppModel.swift`), `InterruptedRecording` in
 MuninnCore (about 45), `recoverInterruptedMeetings` shrunk onto it (about 30 removed, 12 added),
