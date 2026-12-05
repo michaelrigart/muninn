@@ -296,8 +296,9 @@ final class RecordingController: ObservableObject {
                 cancelAutoStop()
                 meetingID = nil
                 if let call, endedWhileStarting == call.bundleID {
-                    discard(id)
+                    let kept = settleUnstarted(id)
                     send(.stopped)
+                    if let kept { model.process(kept) }
                 } else {
                     pendingMeetingID = id
                     send(.processTapFailed)
@@ -341,14 +342,29 @@ final class RecordingController: ObservableObject {
         send(.stopped)
     }
 
-    private func discard(_ id: MeetingID) {
+    /// Settles a meeting whose recording never started: deleted when no track holds audio, otherwise kept as a recording
+    /// that ended. Returns the meeting to process, or nil when nothing is left to process.
+    private func settleUnstarted(_ id: MeetingID) -> MeetingID? {
         do {
-            try model.store.delete(id)
+            switch try model.settleInterrupted(id, cause: .endedBeforeStart) {
+            case .deleted, .unreadable:
+                return nil
+            case .finished(let meeting):
+                let length = meeting.endedAt.map { $0.timeIntervalSince(meeting.startedAt) } ?? 0
+                model.activity.record(.info, .recording, "Recording stopped · \(DurationText.short(length))", meeting: meeting)
+                return id
+            }
         } catch {
-            logger.error("Removing the unused meeting \(id.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
-            post(ProblemTranslator.problem(for: error, in: ProblemContext(stage: .deletingMeeting)))
+            if error.decision == .delete {
+                logger.error("Removing the unused meeting \(id.rawValue, privacy: .public) failed: \(String(describing: error.error), privacy: .public)")
+                post(ProblemTranslator.problem(for: error.error, in: ProblemContext(stage: .deletingMeeting)))
+            } else {
+                logger.error("Saving the meeting end failed: \(String(describing: error.error), privacy: .public)")
+                post(ProblemTranslator.problem(for: error.error, in: ProblemContext(stage: .recording, subject: "the end of the recording")))
+            }
+            model.reloadMeetings()
+            return nil
         }
-        model.reloadMeetings()
     }
 
     /// Adds a problem to the notice and records it in Activity, unless one with the same title is already there.
@@ -376,7 +392,7 @@ final class RecordingController: ObservableObject {
     private func discardPending() {
         guard let id = pendingMeetingID else { return }
         pendingMeetingID = nil
-        discard(id)
+        if let kept = settleUnstarted(id) { model.process(kept) }
     }
 
     // MARK: Live transcription
@@ -467,7 +483,7 @@ final class RecordingController: ObservableObject {
                     post(Problems.recordingPartlyUnsaved(tracks: tracks, details: details ?? ProblemDetails()))
                 }
             } else {
-                discard(id)
+                finished = settleUnstarted(id)
             }
         }
         let recordedCall: CallIdentity?

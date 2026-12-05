@@ -143,8 +143,12 @@ public enum Problems {
         Problem(severity: .problem, title: "An earlier recap attempt didn't finish", explanation: "An earlier version of Muninn kept this recap when a newer attempt didn't finish. Try again to rewrite it.", actions: [.tryAgain, .writeWithAnotherEngine], details: details.with(fromEarlierVersion: true))
     }
 
-    public static func recordingUnreadable(details: ProblemDetails = ProblemDetails()) -> Problem {
-        Problem(severity: .problem, title: "The recording couldn't be read", explanation: "Muninn quit while recording, and the audio files can't be opened.", actions: [], details: details)
+    public static func recordingUnreadable(_ cause: InterruptedRecording.Cause = .quit, details: ProblemDetails = ProblemDetails()) -> Problem {
+        let explanation = switch cause {
+        case .quit: "Muninn quit while recording, and the audio files can't be opened."
+        case .endedBeforeStart: "The recording ended before it had started, and the audio files can't be opened."
+        }
+        return Problem(severity: .problem, title: "The recording couldn't be read", explanation: explanation, actions: [], details: details)
     }
 
     public static func recordingDidNotStart(details: ProblemDetails = ProblemDetails()) -> Problem {

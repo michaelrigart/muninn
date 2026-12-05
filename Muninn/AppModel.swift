@@ -1,6 +1,6 @@
-import AVFoundation
 import Combine
 import Foundation
+import MuninnAudio
 import MuninnCore
 import MuninnSpeech
 import MuninnSystem
@@ -324,9 +324,9 @@ final class AppModel: ObservableObject {
         calendar.refresh(settings.accounts)
     }
 
-    /// Meetings mid-stage are processed again. One left `.recording` has no live recorder. It is deleted only when every
-    /// audio file it has opens and is empty; if any file can't be opened it is kept and marked failed, never thrown away.
-    /// Otherwise it is closed at its newest audio file's modification date and transcribed.
+    /// Meetings mid-stage are processed again. One left `.recording` has no live recorder and goes through `settle`: it is
+    /// deleted only when every audio file it has opens and is empty, kept and marked failed when a file can't be opened,
+    /// and otherwise closed at its newest audio file's modification date and transcribed.
     private func recoverInterruptedMeetings() -> [MeetingID] {
         var ids: [MeetingID] = []
         for meeting in meetings {
@@ -334,31 +334,19 @@ final class AppModel: ObservableObject {
             case .transcribing, .diarizing, .cleaning, .summarizing:
                 ids.append(meeting.id)
             case .recording:
-                let urls = [Track.mic, Track.system].map { store.audioURL(meeting.id, track: $0) }
-                let probes = urls.map(probe)
-                let newest = zip(urls, probes).filter { $0.1 != .missing }.compactMap {
-                    (try? FileManager.default.attributesOfItem(atPath: $0.0.path))?[.modificationDate] as? Date
-                }.max()
-                let endedAt = max(newest ?? Date(), meeting.startedAt)
                 do {
-                    switch LaunchRecovery.decide(probes) {
-                    case .delete:
-                        try store.delete(meeting.id)
-                        meetings.removeAll { $0.id == meeting.id }
+                    switch try settleInterrupted(meeting.id, cause: .quit) {
+                    case .deleted:
                         activity.record(.info, .recording, "Removed an empty interrupted recording", meeting: meeting)
-                    case .transcribe:
-                        try mutate(meeting.id) { $0 = MeetingActions.finishRecording($0, endedAt: endedAt) }
+                    case .finished:
                         ids.append(meeting.id)
                         activity.record(.info, .recording, "Recovered an interrupted recording", meeting: meeting)
-                    case .markUnreadable:
+                    case .unreadable:
                         // `apply` records the failed status, and the stage puts it under Recording.
-                        try mutate(meeting.id) {
-                            $0.status = .failed(Problems.recordingUnreadable(details: ProblemDetails(stage: .recording)))
-                            $0.endedAt = endedAt
-                        }
+                        break
                     }
                 } catch {
-                    logger.error("Recovering meeting \(meeting.id.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                    logger.error("Recovering meeting \(meeting.id.rawValue, privacy: .public) failed (\(String(describing: error.decision), privacy: .public)): \(String(describing: error.error), privacy: .public)")
                 }
             default:
                 break
@@ -367,16 +355,14 @@ final class AppModel: ObservableObject {
         return ids
     }
 
-    /// Opens a track the way the readers do: a header-only file is what a crash right after start leaves, and a file
-    /// that won't open is reported as such rather than counted as empty.
-    private func probe(_ url: URL) -> TrackProbe {
-        guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
-        do {
-            return .frames(try AVAudioFile(forReading: url).length)
-        } catch {
-            logger.error("Audio file \(url.lastPathComponent, privacy: .public) is unreadable: \(String(describing: error), privacy: .public)")
-            return .unreadable
+    /// Settles a meeting left `.recording` with no live recorder and brings the meeting list up to date with the outcome.
+    func settleInterrupted(_ id: MeetingID, cause: InterruptedRecording.Cause) throws(InterruptedRecording.Failure) -> InterruptedRecording.Settled {
+        let settled = try InterruptedRecording.settle(id, in: store, cause: cause, probe: TrackProbe.probe)
+        switch settled {
+        case .deleted: meetings.removeAll { $0.id == id }
+        case .finished(let meeting), .unreadable(let meeting): apply(meeting)
         }
+        return settled
     }
 
     /// The display name of an account for messages, falling back to its id once it is gone from the settings.

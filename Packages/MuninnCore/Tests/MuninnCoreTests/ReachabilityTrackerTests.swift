@@ -25,7 +25,7 @@ struct ReachabilityTrackerTests {
         #expect(down.first?.level == .warning)
         #expect(down.first?.area == .engines)
         #expect(down.first?.time == now)
-        #expect(down.first?.message == "Ollama isn't running on This Mac")
+        #expect(down.first?.message == Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title)
     }
 
     @Test func onlyChangesAreRecorded() {
@@ -34,9 +34,9 @@ struct ReachabilityTrackerTests {
         let recorded = steps.flatMap { entries(&tracker, thisMac: $0) }
         #expect(recorded.map(\.level) == [.warning, .info, .warning])
         #expect(recorded.map(\.message) == [
-            "Ollama isn't running on This Mac",
+            Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title,
             "Ollama on This Mac is answering again",
-            "Ollama isn't running on This Mac",
+            Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title,
         ])
     }
 
@@ -44,7 +44,7 @@ struct ReachabilityTrackerTests {
         var tracker = ReachabilityTracker()
         let down = entries(&tracker, thisMac: false, api: .openAICompatible)
         let up = entries(&tracker, thisMac: true, api: .openAICompatible)
-        #expect(down.map(\.message) == ["The model server on This Mac isn't running"])
+        #expect(down.map(\.message) == [Problems.thisMacServerNotRunning(api: .openAICompatible, claudeKeyPresent: false, waiting: true).title])
         #expect(up.map(\.message) == ["The model server on This Mac is answering again"])
     }
 
@@ -66,7 +66,7 @@ struct ReachabilityTrackerTests {
         var tracker = ReachabilityTracker()
         let recorded = [false, false, true, true].flatMap { entries(&tracker, keyReadable: $0) }
         #expect(recorded.map(\.level) == [.warning, .info])
-        #expect(recorded.map(\.message) == ["Muninn couldn't read its saved key", "Muninn can read its saved key again"])
+        #expect(recorded.map(\.message) == [Problems.keychainUnreadable().title, "Muninn can read its saved key again"])
     }
 
     @Test func eachSignalIsTrackedOnItsOwn() {
@@ -74,7 +74,7 @@ struct ReachabilityTrackerTests {
         let first = entries(&tracker, thisMac: false, networkMac: true, keyReadable: true)
         let second = entries(&tracker, thisMac: false, networkMac: false, keyReadable: false)
         #expect(first.count == 1)
-        #expect(second.map(\.message) == ["The Network Mac isn't answering", "Muninn couldn't read its saved key"])
+        #expect(second.map(\.message) == ["The Network Mac isn't answering", Problems.keychainUnreadable().title])
     }
 
     @Test func anUntrackedThisMacRecordsNothingAndKeepsNoState() {
