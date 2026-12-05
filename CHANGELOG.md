@@ -7,6 +7,11 @@ whether it is compatible with the one before. Each section says what changed.
 
 ## [Unreleased]
 
+### Changed
+
+- A recording stopped while it was still starting is kept and transcribed when it already holds
+  audio, instead of being deleted.
+
 ## [20261108-0006] - 2026-11-08
 
 ### Added
