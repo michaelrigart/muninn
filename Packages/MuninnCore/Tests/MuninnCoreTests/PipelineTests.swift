@@ -465,7 +465,7 @@ struct PipelineTests {
         #expect(meeting.status == .ready)
         #expect(meeting.engineNotice == nil)
         let notice = try #require(meeting.transcriptNotice)
-        #expect(notice.title == "Couldn't tell the other speakers apart" && notice.severity == .warning)
+        #expect(notice.title == Problems.diarisationDegraded(mode: .call(appBundleID: "us.zoom.xos")).title && notice.severity == .warning)
         #expect(notice.details.errorDomain?.contains("DiarizerFailure") == true && notice.details.errorCode != nil)
         let transcript = try #require(try h.store.loadTranscript(h.id))
         #expect(transcript.segments.map(\.speaker) == [Transcript.youSpeaker, "S1"])
@@ -484,7 +484,7 @@ struct PipelineTests {
         let meeting = try h.meetingNow()
         #expect(meeting.status == .ready)
         #expect(meeting.engineNotice == nil)
-        #expect(meeting.transcriptNotice?.title == "Couldn't tell the other speakers apart")
+        #expect(meeting.transcriptNotice?.title == Problems.diarisationDegraded(mode: .call(appBundleID: "us.zoom.xos")).title)
     }
 
     @Test func jobsRunAtBackgroundPriority() async throws {
@@ -796,7 +796,7 @@ struct PipelineTests {
             Issue.record("expected failed, got \(try h.meetingNow().status)")
             return
         }
-        #expect(problem.title == "Something went wrong while writing the recap")
+        #expect(problem.title == Problems.somethingWentWrong(stage: .writingRecap).title)
         #expect(!problem.explanation.contains("SummarizerFailure"))
         #expect(h.changes.get().last.map { if case .failed = $0 { true } else { false } } == true)
     }
@@ -811,7 +811,7 @@ struct PipelineTests {
             Issue.record("expected failed, got \(try h.meetingNow().status)")
             return
         }
-        #expect(problem.title == "Ollama isn't running on This Mac")
+        #expect(problem.title == Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: true, waiting: false).title)
         #expect(problem.details.stage == .writingRecap && problem.details.engine == .macbook)
         #expect(problem.details.elapsedSeconds != nil)
     }
@@ -1311,7 +1311,7 @@ struct PipelineTests {
         #expect(meeting.status == .ready)
         #expect(meeting.summaryEngine == .macbook)
         #expect(meeting.engineNotice?.severity == .problem)
-        #expect(meeting.engineNotice?.explanation.hasSuffix("Muninn kept the recap you had.") == true)
+        #expect(meeting.engineNotice?.explanation == Problems.regenerationFailed(Problems.somethingWentWrong(stage: .writingRecap)).explanation)
         #expect(meeting.engineNotice?.details.engine == .claude)
         #expect(meeting.requestedEngine == nil)
         #expect(try h.store.loadSummary(h.id) == summaryBefore)

@@ -178,7 +178,7 @@ struct ActivityTests {
         #expect(result.count == 1)
         #expect(entry.level == .problem)
         #expect(entry.area == .recap)
-        #expect(entry.message == "Claude is busy right now")
+        #expect(entry.message == Problems.claudeBusy().title)
         #expect(entry.meeting == ActivityMeeting(id: MeetingID(rawValue: "m1"), title: "Sync"))
         #expect(entry.time == Self.now)
     }
@@ -194,7 +194,7 @@ struct ActivityTests {
         #expect(entered.count == 1)
         #expect(entered.first?.level == .warning)
         #expect(entered.first?.area == .engines)
-        #expect(entered.first?.message == "Ollama isn't running on This Mac")
+        #expect(entered.first?.message == Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title)
         #expect(entries(from: waiting, to: waiting).isEmpty)
         #expect(entries(from: waiting, to: meeting(.waiting(.queued))).isEmpty)
         #expect(entries(from: meeting(.summarizing), to: meeting(.waiting(.queued))).isEmpty)

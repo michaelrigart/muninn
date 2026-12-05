@@ -382,7 +382,7 @@ func aReadableKeyIsNeverUnreadable(secrets: Result<String?, Error>) async {
 
     _ = await probe.environment(settings: settings)
     _ = await probe.environment(settings: settings)
-    #expect(activity.entries.map(\.message) == ["Ollama isn't running on This Mac", "Muninn couldn't read its saved key"])
+    #expect(activity.entries.map(\.message) == [Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title, Problems.keychainUnreadable().title])
     #expect(activity.entries.allSatisfy { $0.level == .warning && $0.area == .engines })
 
     StubProtocol.register(host: host, reply: .status(200))
@@ -404,25 +404,25 @@ func aReadableKeyIsNeverUnreadable(secrets: Result<String?, Error>) async {
 
 @Test func keychainErrorBecomesAnUnreadableKey() {
     let problem = ProblemTranslator.problem(for: KeychainError.status(-25308), in: ProblemContext(stage: .writingRecap))
-    #expect(problem.title == "Muninn couldn't read its saved key" && problem.details.errorCode == -25308)
+    #expect(problem.title == Problems.keychainUnreadable().title && problem.details.errorCode == -25308)
     #expect(problem.details.errorDomain == "Keychain")
 }
 
 @Test func invalidKeychainDataBecomesAnUnreadableKeyWithoutACode() {
     let problem = ProblemTranslator.problem(for: KeychainError.invalidData, in: ProblemContext(stage: .writingRecap))
-    #expect(problem.title == "Muninn couldn't read its saved key")
+    #expect(problem.title == Problems.keychainUnreadable().title)
     #expect(problem.details.errorDomain == "Keychain" && problem.details.errorCode == nil)
 }
 
 @Test func aKeychainErrorWhileSavingSettingsIsUnwritable() {
     let problem = ProblemTranslator.problem(for: KeychainError.status(-25308), in: ProblemContext(stage: .savingSettings))
-    #expect(problem.title == "Muninn couldn't save to the Keychain")
+    #expect(problem.title == Problems.keychainUnwritable().title)
     #expect(problem.details.errorDomain == "Keychain" && problem.details.errorCode == -25308)
 }
 
 @Test func aKeychainErrorWhileUsingAnAccountOffersSigningInAgain() {
     let problem = ProblemTranslator.problem(for: KeychainError.status(-25308), in: ProblemContext(stage: .readingCalendar, accountName: "Work"))
-    #expect(problem.title == "Muninn couldn't read the sign-in for Work")
+    #expect(problem.title == Problems.signInUnreadable(account: "Work").title)
     #expect(problem.actions == [.signInAgain])
     #expect(problem.details.account == "Work")
     #expect(problem.details.errorDomain == "Keychain" && problem.details.errorCode == -25308)
@@ -430,7 +430,7 @@ func aReadableKeyIsNeverUnreadable(secrets: Result<String?, Error>) async {
 
 @Test func aKeychainErrorWhileUsingAnAccountWithoutANameFallsBack() {
     let problem = ProblemTranslator.problem(for: KeychainError.invalidData, in: ProblemContext(stage: .signingIn))
-    #expect(problem.title == "Muninn couldn't read the sign-in for your Microsoft account")
+    #expect(problem.title == Problems.signInUnreadable(account: "your Microsoft account").title)
 }
 
 @Test func aKeychainErrorElsewhereKeepsTheEngineSettingsAction() {

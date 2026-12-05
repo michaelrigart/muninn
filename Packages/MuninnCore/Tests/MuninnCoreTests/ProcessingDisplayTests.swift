@@ -107,9 +107,9 @@ struct ProcessingDisplayTests {
     }
 
     @Test func attentionReasonNamesTheCause() {
-        #expect(ProcessingDisplay.attentionReason(meeting(a, .waiting(.thisMacUnreachable)), api: .ollama) == "Ollama isn't running on This Mac")
-        #expect(ProcessingDisplay.attentionReason(meeting(a, .failed(Problems.claudeBusy())), api: .ollama) == "Claude is busy right now")
-        #expect(ProcessingDisplay.attentionReason(meeting(a, .ready, engineNotice: Problems.claudeKeyMissing()), api: .ollama) == "There's no Claude API key")
+        #expect(ProcessingDisplay.attentionReason(meeting(a, .waiting(.thisMacUnreachable)), api: .ollama) == Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title)
+        #expect(ProcessingDisplay.attentionReason(meeting(a, .failed(Problems.claudeBusy())), api: .ollama) == Problems.claudeBusy().title)
+        #expect(ProcessingDisplay.attentionReason(meeting(a, .ready, engineNotice: Problems.claudeKeyMissing()), api: .ollama) == Problems.claudeKeyMissing().title)
         #expect(ProcessingDisplay.attentionReason(meeting(a, .ready), api: .ollama) == nil)
         #expect(ProcessingDisplay.attentionReason(meeting(a, .waiting(.studioUnreachable)), api: .ollama) == nil)
         #expect(ProcessingDisplay.attentionReason(meeting(a, .waiting(.queued)), api: .ollama) == nil)

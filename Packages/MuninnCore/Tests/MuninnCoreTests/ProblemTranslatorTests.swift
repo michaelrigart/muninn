@@ -17,7 +17,7 @@ import Testing
     @Test func connectionRefusedOnThisMacWithAKey() {
         let error = LLMError.connection(code: -1004, request: request)
         let problem = translate(error, engineContext(.macbook, claudeKeyPresent: true))
-        #expect(problem.title == "Ollama isn't running on This Mac")
+        #expect(problem.title == Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: true, waiting: false).title)
         #expect(problem.actions == [.writeWithClaude, .tryAgain, .engineSettings])
         #expect(problem.details.errorCode == -1004 && problem.details.request?.path == "/api/chat")
         #expect(problem.details.stage == .writingRecap && problem.details.engine == .macbook && problem.details.provider == .ollama && problem.details.model == "qwen3:8b")
@@ -28,7 +28,7 @@ import Testing
         var settings = Settings.defaults
         settings.macbook.api = .openAICompatible
         let problem = translate(URLError(.timedOut), engineContext(.macbook, settings: settings))
-        #expect(problem.title == "The model server on This Mac isn't running")
+        #expect(problem.title == Problems.thisMacServerNotRunning(api: .openAICompatible, claudeKeyPresent: false, waiting: false).title)
         #expect(problem.actions == [.tryAgain, .engineSettings])
         #expect(problem.details.errorDomain == NSURLErrorDomain && problem.details.errorCode == -1001)
         #expect(problem.details.provider == .openAICompatible)
@@ -44,33 +44,33 @@ import Testing
     @Test func networkMacUnreachable() {
         let error = LLMError.connection(code: -1004, request: request)
         let problem = translate(error, engineContext(.studio))
-        #expect(problem.title == "The Network Mac can't be reached")
+        #expect(problem.title == Problems.networkMacUnreachable().title)
         #expect(problem.details.errorDomain == NSURLErrorDomain && problem.details.errorCode == -1004)
     }
 
     @Test func claudeUnreachable() {
         let problem = translate(LLMError.connection(code: -1009, request: request), engineContext(.claude))
-        #expect(problem.title == "Claude can't be reached")
+        #expect(problem.title == Problems.claudeUnreachable().title)
         #expect(problem.details.provider == .anthropic)
     }
 
     @Test(arguments: [ProblemStage.readingCalendar, .searchingPeople, .signingIn, .changingEvent])
     func connectionWithoutAnEngineAtAMicrosoftStage(stage: ProblemStage) {
         let problem = translate(URLError(.notConnectedToInternet), ProblemContext(stage: stage))
-        #expect(problem.title == "Microsoft can't be reached")
+        #expect(problem.title == Problems.microsoftUnreachable().title)
     }
 
     @Test func connectionWhilePreparingTheSpeechModel() {
         let named = translate(URLError(.notConnectedToInternet), ProblemContext(stage: .preparingSpeechModel, model: "parakeet"))
-        #expect(named.title == "The speech model couldn't be downloaded")
-        #expect(named.explanation.contains("parakeet"))
+        #expect(named.title == Problems.speechModelUnavailable(model: "parakeet").title)
+        #expect(named.explanation == Problems.speechModelUnavailable(model: "parakeet").explanation)
         let unnamed = translate(URLError(.notConnectedToInternet), ProblemContext(stage: .preparingSpeechModel))
-        #expect(unnamed.explanation.contains("the speech model"))
+        #expect(unnamed.explanation == Problems.speechModelUnavailable(model: "the speech model").explanation)
     }
 
     @Test func connectionAnywhereElseIsGeneric() {
         let problem = translate(URLError(.notConnectedToInternet), ProblemContext(stage: .filingNote))
-        #expect(problem.title == "Something went wrong while filing the note in Obsidian")
+        #expect(problem.title == Problems.somethingWentWrong(stage: .filingNote).title)
     }
 
     @Test func muninnErrorsDontReportBridgedCodes() {
@@ -84,8 +84,8 @@ import Testing
     @Test func modelNotFoundOnTheNetworkMac() {
         let error = LLMError.http(status: 404, category: .modelNotFound, request: request)
         let problem = translate(error, engineContext(.studio))
-        #expect(problem.title == "The model gpt-oss:20b isn't installed")
-        #expect(problem.explanation.contains("ollama pull gpt-oss:20b"))
+        #expect(problem.title == Problems.modelNotInstalled(model: "gpt-oss:20b", engine: .studio, api: .ollama).title)
+        #expect(problem.explanation == Problems.modelNotInstalled(model: "gpt-oss:20b", engine: .studio, api: .ollama).explanation)
         #expect(problem.actions == [.tryAgain])
     }
 
@@ -109,25 +109,25 @@ import Testing
     @Test(arguments: [401, 403]) func claudeRejectsTheKey(status: Int) {
         let error = LLMError.http(status: status, category: .unauthorized, request: request)
         let problem = translate(error, engineContext(.claude))
-        #expect(problem.title == "Claude didn't accept the API key")
+        #expect(problem.title == Problems.claudeKeyRejected().title)
         #expect(problem.actions == [.changeKey, .tryAgain])
     }
 
     @Test(arguments: [ProviderErrorCategory.rateLimited, .overloaded]) func claudeIsBusy(category: ProviderErrorCategory) {
         let error = LLMError.http(status: 529, category: category, request: request)
         let problem = translate(error, engineContext(.claude))
-        #expect(problem.title == "Claude is busy right now")
+        #expect(problem.title == Problems.claudeBusy().title)
         #expect(problem.actions == [.tryAgain, .writeOnThisMac])
     }
 
     @Test func rateLimitingOnAnotherEngineIsGeneric() {
         let error = LLMError.http(status: 429, category: .rateLimited, request: request)
-        #expect(translate(error, engineContext(.studio)).title == "Something went wrong while writing the recap")
+        #expect(translate(error, engineContext(.studio)).title == Problems.somethingWentWrong(stage: .writingRecap).title)
     }
 
     @Test func contextTooLongNamesTheModel() {
         let error = LLMError.http(status: 400, category: .contextTooLong, request: request)
-        #expect(translate(error, engineContext(.macbook)).title == "The transcript is too long for qwen3:8b")
+        #expect(translate(error, engineContext(.macbook)).title == Problems.transcriptTooLong(model: "qwen3:8b").title)
     }
 
     @Test func incompleteRepliesAtTheRecapStage() {
@@ -135,7 +135,7 @@ import Testing
         for error in errors {
             for stage in [ProblemStage.writingRecap, .cleaningUp] {
                 let problem = translate(error, engineContext(.studio, stage: stage))
-                #expect(problem.title == "The recap came back incomplete")
+                #expect(problem.title == Problems.recapIncomplete(engine: .studio).title)
                 #expect(problem.actions == [.tryAgain, .writeWithAnotherEngine])
             }
         }
@@ -143,7 +143,7 @@ import Testing
 
     @Test func incompleteRepliesElsewhereAreGeneric() {
         let problem = translate(LLMError.truncated, ProblemContext(stage: .identifyingSpeakers))
-        #expect(problem.title == "Something went wrong while telling the speakers apart")
+        #expect(problem.title == Problems.somethingWentWrong(stage: .identifyingSpeakers).title)
     }
 
     @Test func summaryParseErrorsNameTheirType() {
@@ -153,12 +153,12 @@ import Testing
 
     @Test func promptTruncatedIsTooLong() {
         let problem = translate(LLMError.promptTruncated(model: "qwen3:8b", contextTokens: 32768), engineContext(.macbook))
-        #expect(problem.title == "The transcript is too long for qwen3:8b")
+        #expect(problem.title == Problems.transcriptTooLong(model: "qwen3:8b").title)
     }
 
     @Test func refusalNamesTheEngine() {
         let problem = translate(LLMError.refused(nil), engineContext(.claude))
-        #expect(problem.title == "Claude declined to write this recap")
+        #expect(problem.title == Problems.recapRefused(engine: .claude).title)
     }
 
     @Test func expiredSignIn() {
@@ -166,7 +166,7 @@ import Testing
         let errors: [Error] = [GraphError.auth("invalid_grant"), GraphError.notSignedIn, GraphError.http(status: 401, code: nil, request: request)]
         for error in errors {
             let problem = translate(error, context)
-            #expect(problem.title == "Sign-in to Work expired")
+            #expect(problem.title == Problems.signInExpired(account: "Work").title)
             #expect(problem.actions == [.signInAgain])
             #expect(problem.details.account == "Work")
         }
@@ -174,12 +174,12 @@ import Testing
 
     @Test func expiredSignInWithoutAnAccountName() {
         let problem = translate(GraphError.notSignedIn, ProblemContext(stage: .readingCalendar))
-        #expect(problem.title == "Sign-in to your Microsoft account expired")
+        #expect(problem.title == Problems.signInExpired(account: "your Microsoft account").title)
     }
 
     @Test func signInThatFails() {
         let problem = translate(GraphError.auth("authorization_declined"), ProblemContext(stage: .signingIn, accountName: "Work"))
-        #expect(problem.title == "Sign-in to Work didn't finish")
+        #expect(problem.title == Problems.signInFailed(account: "Work").title)
         #expect(problem.details.provider == .microsoftSignIn)
     }
 
@@ -187,7 +187,7 @@ import Testing
         let graphRequest = RequestFacts(method: "GET", path: "/v1.0/me/calendarView", host: "graph.microsoft.com")
         let error = GraphError.http(status: 500, code: "ErrorInternalServerError", request: graphRequest)
         let problem = translate(error, ProblemContext(stage: .readingCalendar, accountName: "Work"))
-        #expect(problem.title == "Muninn couldn't read the Work calendar")
+        #expect(problem.title == Problems.calendarUnreadable(account: "Work").title)
         #expect(problem.details.httpStatus == 500 && problem.details.graphCode == "ErrorInternalServerError")
         #expect(problem.details.provider == .microsoftGraph && problem.details.request == graphRequest)
         #expect(problem.details.errorDomain == "GraphError" && problem.details.errorCode == nil)
@@ -196,39 +196,39 @@ import Testing
     @Test(arguments: [ProblemStage.readingCalendar, .changingEvent]) func graphErrorWhileReadingTheCalendar(stage: ProblemStage) {
         let error = GraphError.http(status: 503, code: nil, request: request)
         let problem = translate(error, ProblemContext(stage: stage, accountName: "Work"))
-        #expect(problem.title == "Muninn couldn't read the Work calendar")
+        #expect(problem.title == Problems.calendarUnreadable(account: "Work").title)
     }
 
     @Test func graphErrorAtAnotherStageIsGeneric() {
         let error = GraphError.http(status: 503, code: nil, request: request)
-        #expect(translate(error, ProblemContext(stage: .searchingPeople)).title == "Something went wrong while searching for people")
-        #expect(translate(GraphError.decoding, ProblemContext(stage: .searchingPeople)).title == "Something went wrong while searching for people")
+        #expect(translate(error, ProblemContext(stage: .searchingPeople)).title == Problems.somethingWentWrong(stage: .searchingPeople).title)
+        #expect(translate(GraphError.decoding, ProblemContext(stage: .searchingPeople)).title == Problems.somethingWentWrong(stage: .searchingPeople).title)
     }
 
     @Test func microsoftUnreachableWhileSearchingPeople() {
         let error = GraphError.connection(code: -1009, request: request)
         let problem = translate(error, ProblemContext(stage: .searchingPeople))
-        #expect(problem.title == "Microsoft can't be reached")
+        #expect(problem.title == Problems.microsoftUnreachable().title)
         #expect(problem.details.errorDomain == NSURLErrorDomain && problem.details.errorCode == -1009)
     }
 
     @Test func engineClientErrors() {
         let context = ProblemContext(stage: .writingRecap)
         let studio = translate(EngineClientError.invalidBaseURL(.studio), context)
-        #expect(studio.title == "The Network Mac isn't set up")
+        #expect(studio.title == Problems.networkMacNotSetUp().title)
         #expect(studio.details.errorDomain == "EngineClientError" && studio.details.errorCode == nil)
-        #expect(translate(EngineClientError.invalidBaseURL(.macbook), context).title == "This Mac's model server address isn't valid")
-        #expect(translate(EngineClientError.missingClaudeKey, context).title == "There's no Claude API key")
+        #expect(translate(EngineClientError.invalidBaseURL(.macbook), context).title == Problems.thisMacAddressInvalid().title)
+        #expect(translate(EngineClientError.missingClaudeKey, context).title == Problems.claudeKeyMissing().title)
     }
 
     @Test func diskWriteFailures() {
         let cocoa = CocoaError(.fileWriteOutOfSpace, userInfo: [NSFilePathErrorKey: "/x/summary.json"])
         let context = ProblemContext(stage: .savingEdits, subject: "the recap")
         let first = translate(cocoa, context)
-        #expect(first.title == "Muninn couldn't save the recap")
+        #expect(first.title == Problems.couldNotSave(what: "the recap").title)
         #expect(first.details.path == "/x/summary.json")
         let second = translate(POSIXError(.ENOSPC), context)
-        #expect(second.title == "Muninn couldn't save the recap")
+        #expect(second.title == Problems.couldNotSave(what: "the recap").title)
         #expect(second.details.errorDomain == NSPOSIXErrorDomain && second.details.errorCode == Int(ENOSPC))
     }
 
@@ -245,35 +245,35 @@ import Testing
     @Test func diskWriteFailureTakesItsPathFromTheURLKeyAndDefaultsTheSubject() {
         let error = CocoaError(.fileWriteNoPermission, userInfo: [NSURLErrorKey: URL(fileURLWithPath: "/x/meeting.json")])
         let problem = translate(error, ProblemContext(stage: .savingEdits))
-        #expect(problem.title == "Muninn couldn't save the meeting")
+        #expect(problem.title == Problems.couldNotSave(what: "the meeting").title)
         #expect(problem.details.path == "/x/meeting.json")
     }
 
     @Test func aDiskFailureWhileDeletingSaysDeleting() {
         let error = CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: "/x/m"])
         let named = translate(error, ProblemContext(stage: .deletingMeeting, subject: "the folder"))
-        #expect(named.title == "Muninn couldn't delete the folder")
+        #expect(named.title == Problems.couldNotDelete(what: "the folder").title)
         #expect(named.details.path == "/x/m")
-        #expect(translate(error, ProblemContext(stage: .deletingMeeting)).title == "Muninn couldn't delete the meeting")
+        #expect(translate(error, ProblemContext(stage: .deletingMeeting)).title == Problems.couldNotDelete(what: "the meeting").title)
     }
 
     @Test func aDiskFailureWhileTrashingSaysMovingToTheTrash() {
         let error = NSError(domain: NSCocoaErrorDomain, code: 513, userInfo: [NSFilePathErrorKey: "/x/m"])
         let named = translate(error, ProblemContext(stage: .trashingMeeting, subject: "the folder"))
-        #expect(named.title == "Muninn couldn't move the folder to the Trash")
+        #expect(named.title == Problems.couldNotMoveToTrash(what: "the folder").title)
         #expect(named.details.path == "/x/m")
-        #expect(translate(error, ProblemContext(stage: .trashingMeeting)).title == "Muninn couldn't move the meeting to the Trash")
+        #expect(translate(error, ProblemContext(stage: .trashingMeeting)).title == Problems.couldNotMoveToTrash(what: "the meeting").title)
     }
 
     @Test func otherCocoaErrorsAreGeneric() {
         let problem = translate(CocoaError(.fileNoSuchFile), ProblemContext(stage: .loadingMeetings))
-        #expect(problem.title == "Something went wrong while loading the meetings")
+        #expect(problem.title == Problems.somethingWentWrong(stage: .loadingMeetings).title)
     }
 
     @Test func anythingElseNamesTheStage() {
         struct Boom: Error {}
         let problem = translate(Boom(), ProblemContext(stage: .identifyingSpeakers))
-        #expect(problem.title == "Something went wrong while telling the speakers apart")
+        #expect(problem.title == Problems.somethingWentWrong(stage: .identifyingSpeakers).title)
         #expect(problem.actions == [.tryAgain])
         #expect(problem.details.errorDomain?.contains("Boom") == true)
     }
@@ -294,7 +294,7 @@ import Testing
 
     @Test func convertibleErrorsSpeakForThemselves() {
         let problem = translate(Convertible(), ProblemContext(stage: .savingSettings))
-        #expect(problem.title == "The shortcut ⌃⌥⌘F is used by another app")
+        #expect(problem.title == Problems.hotkeyInUse(keys: "⌃⌥⌘F").title)
         #expect(problem.details.stage == .savingSettings)
         #expect(problem.details.appVersion == "test (1)" && problem.details.osVersion == "26.1")
     }
@@ -335,10 +335,12 @@ import Testing
     }
 
     @Test func refusedSpeakerChangeSaysWhy() {
-        let problem = translate(SpeakerChangeRefused(reason: "Wait until Muninn has finished this meeting"), ProblemContext(stage: .savingEdits))
+        let refused = SpeakerChangeRefused(reason: "Wait until Muninn has finished this meeting")
+        let context = ProblemContext(stage: .savingEdits)
+        let problem = translate(refused, context)
         #expect(problem.severity == .warning)
-        #expect(problem.title == "The speaker wasn't changed")
-        #expect(problem.explanation == "Wait until Muninn has finished this meeting.")
+        #expect(problem.title == refused.problem(in: context).title)
+        #expect(problem.explanation == refused.problem(in: context).explanation)
         #expect(problem.actions.isEmpty)
     }
 
@@ -346,8 +348,8 @@ import Testing
         let error = TranscriptFilesNotUpdated(CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: "/tmp/m/transcript.md"]))
         let problem = translate(error, ProblemContext(stage: .savingEdits))
         #expect(problem.severity == .problem)
-        #expect(problem.title == "Muninn couldn't update all the transcript files")
-        #expect(problem.explanation == "Your change is saved in Muninn, but the Markdown transcript in the meeting's folder may still show the earlier speakers. Try again to update it.")
+        #expect(problem.title == Problems.transcriptFilesNotUpdated().title)
+        #expect(problem.explanation == Problems.transcriptFilesNotUpdated().explanation)
         #expect(problem.actions == [.tryAgain])
         #expect(problem.details.errorDomain == NSCocoaErrorDomain && problem.details.errorCode == CocoaError.fileWriteNoPermission.rawValue)
         #expect(problem.details.path == "/tmp/m/transcript.md")
