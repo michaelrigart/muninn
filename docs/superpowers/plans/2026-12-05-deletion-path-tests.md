@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** In progress — PR #9
+**Status:** Implemented — PR #9
 
 **Goal:** Every meeting Muninn deletes without being asked goes through one tested MuninnCore
 function that deletes only when no track holds audio; the probe it relies on is tested against real
