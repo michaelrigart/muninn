@@ -346,7 +346,7 @@ final class AppModel: ObservableObject {
                         break
                     }
                 } catch {
-                    logger.error("Recovering meeting \(meeting.id.rawValue, privacy: .public) failed: \(String(describing: error.error), privacy: .public)")
+                    logger.error("Recovering meeting \(meeting.id.rawValue, privacy: .public) failed (\(String(describing: error.decision), privacy: .public)): \(String(describing: error.error), privacy: .public)")
                 }
             default:
                 break
