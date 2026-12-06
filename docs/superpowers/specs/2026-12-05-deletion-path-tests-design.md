@@ -6,7 +6,7 @@
 [Linger #8](https://github.com/michaelrigart/linger/pull/8) and I4 in
 [Tafl #5](https://github.com/michaelrigart/tafl/pull/5), each merged to `main`; I5 in
 [Skald #4](https://github.com/michaelrigart/skald/pull/4), merged to Skald's v1 branch
-`feat/skald-v1` (d34b894), not to its `main`, which holds no app yet.
+`feat/skald-v1`, not to its `main`, which on 2026-12-06 held only docs.
 **Sign-off:** Michaël Rigart, 2026-12-05: "go"
 **Size:** about 140 lines of non-test code in Muninn, all in increment I1: the probe moved into
 MuninnAudio (about 25 added, 12 removed from `AppModel.swift`), `InterruptedRecording` in
