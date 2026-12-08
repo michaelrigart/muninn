@@ -1,6 +1,5 @@
 import AppKit
 import MuninnCore
-import MuninnSystem
 import SwiftUI
 
 struct SettingsView: View {

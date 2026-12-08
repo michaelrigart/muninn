@@ -51,7 +51,7 @@ struct RecordingPillView: View {
     /// Every interruption and the call-audio warning, as lines under the row.
     private var warnings: [String] {
         var lines: [String] = []
-        if let interruption = controller.interruption { lines.append(Self.helpText(for: interruption)) }
+        if let interruption = controller.interruption { lines.append(Self.warningLine(for: interruption)) }
         if let warning = controller.callAudioWarning { lines.append(warning.title) }
         return lines
     }
@@ -133,7 +133,7 @@ struct RecordingPillView: View {
     }
 
     /// The line an interruption shows under the row. The reasons stay in the log.
-    static func helpText(for interruption: RecordingInterruption) -> String {
+    static func warningLine(for interruption: RecordingInterruption) -> String {
         let track = interruption.track == .mic ? "Microphone" : "Call audio"
         switch interruption {
         case .configurationChanged: return "\(track): audio device changed, restarting"
