@@ -46,8 +46,8 @@ final class RecordingController: ObservableObject {
     let metrics = LiveMetrics()
 
     private let model: AppModel
-    private lazy var promptPanel = CallPromptPanel(controller: self)
-    private lazy var pillPanel = RecordingPillPanel(controller: self)
+    private lazy var promptPanel = CallPromptPanel(controller: self, model: model)
+    private lazy var pillPanel = RecordingPillPanel(controller: self, position: RememberedPosition(file: model.paths.pillFile))
 
     private var settingsSubscription: AnyCancellable?
     private var detector: CallDetector?
