@@ -42,15 +42,18 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
 1. **Window size.** The window is 720 points wide (sidebar 190) and not resizable by the user. Its
    height follows the pane: each pane declares an ideal height (Engines 640, Accounts 600, Obsidian
    560, Recording 600, Vocabulary 420, Permissions 420), clamped to 420–680; a longer pane scrolls.
-2. **Where a failed save shows.** A text field (`DebouncedText`) and the client domains editor show
-   the problem under themselves, keep the typed text, and outline the field in the attention fill
-   until a save succeeds. If such a field leaves the screen (another pane, closing Settings) with
-   its edit still unsaved, the window-level card takes over, holding that edit for its Try again.
-   Toggles, pickers and the default-engine radio snap back to the stored value, so their failure
-   shows as today's window-level card. Every successful save clears the window-level card. The
-   window card holds one change, the latest handed to it; a field's failed edit stays the field's
-   own until the field leaves the screen. Known limit: a held change is dropped when another
-   control saves successfully before Try again (main drops it sooner).
+2. **Where a failed save shows.** (Revised 2026-12-08: the review of the first design, which handed a
+   field's failed edit to the window card when the field left the screen, stopped converging, and
+   Michael chose this rework.) Muninn holds a text field's failed edit itself, keyed by the field's
+   stable id (MuninnCore `HeldSettingsEdits`, unit tested). The Settings panes show the stored
+   settings with the held edits applied, oldest first; the rest of the app uses the stored
+   settings. Every save, by a field or a control, applies the held edits first and its own change
+   last, so a newer edit always wins and no save reverts another; a successful save clears every
+   held edit. A field whose id is held keeps its text, is outlined in the attention fill and shows a
+   one-line notice under it; the window card shows the problem with Try again (saves the held edits)
+   and Show in Activity. Leaving and reopening a pane changes nothing: the edit lives in the model.
+   Toggles, pickers and the default-engine radio snap back on failure; the window card's Try again
+   retries that change together with the held edits.
 3. **Check timing.** This Mac and the Network Mac are checked when the Engines pane appears, when
    their endpoint settings change, and on Test; timeout 5 s. Each engine has a generation counter,
    and a result for an older generation is dropped.
@@ -72,8 +75,9 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
    "isn't installed" (Task 1 test).
 3. A Keychain read that fails: Claude's card says "Muninn couldn't read its saved key", not "No key
    saved"; saving a key afterwards clears it (Task 1 test for the line; Task 4 for the wiring).
-4. A save that fails while typing, then the owner switches pane: the edit survives on the window
-   card and Try again saves it (Task 2; by hand, check 5).
+4. A save that fails while typing, then the owner switches pane, saves another setting, or uses
+   another control on the same setting: the edit is never lost or reverted, and the newer edit wins
+   (decision 2; `HeldSettingsEdits` tests; by hand, check 5).
 5. A Network Mac that is asleep: the card shows "The Network Mac can't be reached" within about 5 s
    and the pane stays usable; closing Settings mid-check leaves no stray status (Task 1 test for the
    mapping; Task 4 cancels its tasks on disappear).
@@ -381,11 +385,12 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
 4. Claude's card says "Key saved" or "No key saved"; Little Snitch shows no connection from Muninn
    to `api.anthropic.com` until Test, which then reads "Key saved · reachable".
 5. On the scratch settings folder, made read-only (`chmod a-w "$scratch/muninn"`), type in Vocabulary:
-   the problem shows under the field and the text stays. Switch to Engines: the window card shows
-   it. Or close Settings and reopen it: the window card shows it. Make the folder writable again
-   (`chmod u+w "$scratch/muninn"`) and press Try again: the edit is saved. On Obsidian, make a Client
-   domains row fail to save, then scroll to the top and back: the problem shows once, on the window
-   card, and the editor shows the stored domains. A field's problem card offers Show in Activity.
+   the field keeps the text, is outlined with a notice under it, and the window card shows the
+   problem with Try again and Show in Activity. Switch to Engines and back, or close Settings and
+   reopen it: the field still shows your text, outlined. Make the folder writable again
+   (`chmod u+w "$scratch/muninn"`) and press Try again: the edit is saved and the outline goes. On
+   Obsidian, with the folder read-only, type a vault path, then use Choose… once the folder is
+   writable: the chosen folder is saved and stays.
 6. Add, sign in to, sign out of and remove an account; a removal refused for a busy meeting shows on
    that account's card.
 7. The owner accepts the look of the Settings window.
