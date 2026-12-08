@@ -93,6 +93,7 @@ struct RecordingPillView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Flag this moment")
+                .accessibilityValue(controller.flagCount > 0 ? (controller.flagCount == 1 ? "1 flag" : "\(controller.flagCount) flags") : "")
                 .help("Flag this moment")
                 Button {
                     if controller.isPaused { controller.resume() } else { controller.pause() }
