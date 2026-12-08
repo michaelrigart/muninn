@@ -14,7 +14,7 @@ public struct ScreenArea: Equatable, Sendable {
 
     public init(frame: CGRect, visibleFrame: CGRect, auxiliaryTopLeft: CGRect?, auxiliaryTopRight: CGRect?) {
         let areas = [auxiliaryTopLeft, auxiliaryTopRight].compactMap { $0 }.map { area in
-            frame.contains(area) ? area : area.offsetBy(dx: frame.origin.x, dy: frame.origin.y)
+            frame.contains(area) && area.maxY == frame.maxY ? area : area.offsetBy(dx: frame.origin.x, dy: frame.origin.y)
         }
         self.init(frame: frame, visibleFrame: visibleFrame, besideNotch: areas)
     }
@@ -35,7 +35,7 @@ public enum PanelPlacement {
         let lowest = visible.minX + margin
         let highest = max(lowest, visible.maxX - size.width - margin)
         let x = min(max(icon.midX - size.width / 2, lowest), highest)
-        return CGPoint(x: x, y: icon.minY - margin)
+        return CGPoint(x: x, y: min(icon.minY, visible.maxY) - margin)
     }
 
     public static func topRight(size: CGSize, in visible: CGRect) -> CGPoint {

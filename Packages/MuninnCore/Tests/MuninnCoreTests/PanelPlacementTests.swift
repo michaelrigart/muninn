@@ -79,6 +79,23 @@ import Testing
 
         let offset = ScreenArea(frame: frame, visibleFrame: visible, auxiliaryTopLeft: left, auxiliaryTopRight: right)
         #expect(PanelPlacement.belowIcon(CGRect(x: 2140, y: 950, width: 24, height: 32), size: size, screens: [offset]) == nil)
+        #expect(PanelPlacement.belowIcon(CGRect(x: 2500, y: 950, width: 24, height: 32), size: size, screens: [offset]) == CGPoint(x: 2342, y: 942))
+    }
+
+    @Test func auxiliaryAreasOnAScreenAboveAShortDisplayAreRelative() {
+        let frame = CGRect(x: 0, y: 900, width: 1512, height: 982)
+        let visible = CGRect(x: 0, y: 900, width: 1512, height: 950)
+        let area = ScreenArea(
+            frame: frame, visibleFrame: visible,
+            auxiliaryTopLeft: CGRect(x: 0, y: 950, width: 660, height: 32),
+            auxiliaryTopRight: CGRect(x: 852, y: 950, width: 660, height: 32)
+        )
+        #expect(area.besideNotch == [CGRect(x: 0, y: 1850, width: 660, height: 32), CGRect(x: 852, y: 1850, width: 660, height: 32)])
+    }
+
+    @Test func belowIconStaysBelowTheVisibleFrameTop() {
+        let icon = CGRect(x: 1200, y: 880, width: 24, height: 20)
+        #expect(PanelPlacement.belowIcon(icon, size: size, screens: [plain]) == CGPoint(x: 1042, y: 867))
     }
 }
 
