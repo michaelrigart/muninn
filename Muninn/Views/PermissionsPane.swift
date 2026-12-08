@@ -6,7 +6,13 @@ import UserNotifications
 
 struct PermissionsPane: View {
     @State private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-    @State private var notifications: UNAuthorizationStatus?
+    @State private var notifications = NotificationsReport.loading
+
+    private enum NotificationsReport {
+        case loading
+        case notReported
+        case status(UNAuthorizationStatus)
+    }
 
     private enum Role {
         case success
@@ -61,7 +67,7 @@ struct PermissionsPane: View {
                 .font(Theme.interface.weight(.semibold))
                 .foregroundStyle(Theme.primaryText)
                 .accessibilityAddTraits(.isHeader)
-            Text(state.0)
+            Text(state.0.isEmpty ? " " : state.0)
                 .font(Theme.meta)
                 .foregroundStyle(Self.color(state.1))
             Text(sentence)
@@ -88,10 +94,15 @@ struct PermissionsPane: View {
 
     private var notificationsState: (String, Role) {
         switch notifications {
-        case .authorized, .provisional, .ephemeral: ("Allowed", .success)
-        case .denied: ("Off", .attention)
-        case .notDetermined: ("Not asked yet", .secondary)
-        default: ("Not reported by macOS", .secondary)
+        case .loading: ("", .secondary)
+        case .notReported: ("Not reported by macOS", .secondary)
+        case .status(let status):
+            switch status {
+            case .authorized, .provisional, .ephemeral: ("Allowed", .success)
+            case .denied: ("Off", .attention)
+            case .notDetermined: ("Not asked yet", .secondary)
+            @unknown default: ("Not reported by macOS", .secondary)
+            }
         }
     }
 
@@ -107,11 +118,11 @@ struct PermissionsPane: View {
     private func refresh() {
         microphone = AVCaptureDevice.authorizationStatus(for: .audio)
         guard Bundle.main.bundleURL.pathExtension == "app" else {
-            notifications = nil
+            notifications = .notReported
             return
         }
         Task {
-            notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            notifications = .status(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
         }
     }
 }
