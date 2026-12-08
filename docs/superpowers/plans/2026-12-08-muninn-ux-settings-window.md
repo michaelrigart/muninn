@@ -3,7 +3,7 @@
 > **For agentic workers:** run with the `plan-run` skill (subagent-driven). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** In progress — PR #11 (predicted)
+**Status:** Implemented — PR #11 (predicted)
 **Goal:** Settings becomes a sidebar window whose Engines and Accounts panes are cards with their own
 status, and a failed save shows next to the field that caused it.
 **Architecture:** The engine checks and their status lines live in MuninnCore (`EngineCheck`,
@@ -371,6 +371,7 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
 
 1. Every pane opens from the sidebar, from the menu bar's Settings… and from a problem's "Engine
    settings"; each fits the window in light and dark with no truncated label or control.
+   Drag the sidebar divider: the sidebar doesn't collapse.
 2. With Ollama stopped, This Mac's card reads "Ollama isn't running on This Mac" within 5 s; start
    it and press Test → "Connected · <model>"; set a model that isn't pulled → "The model … isn't
    installed".
@@ -381,8 +382,10 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
    to `api.anthropic.com` until Test, which then reads "Key saved · reachable".
 5. On the scratch settings folder, made read-only (`chmod a-w "$scratch/muninn"`), type in Vocabulary:
    the problem shows under the field and the text stays. Switch to Engines: the window card shows
-   it. Make the folder writable again (`chmod u+w "$scratch/muninn"`) and press Try again: the edit
-   is saved.
+   it. Or close Settings and reopen it: the window card shows it. Make the folder writable again
+   (`chmod u+w "$scratch/muninn"`) and press Try again: the edit is saved. On Obsidian, make a Client
+   domains row fail to save, then scroll to the top: the problem shows once, under the editor or on
+   the window card, not both.
 6. Add, sign in to, sign out of and remove an account; a removal refused for a busy meeting shows on
    that account's card.
 7. The owner accepts the look of the Settings window.
