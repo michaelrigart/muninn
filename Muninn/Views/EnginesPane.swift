@@ -14,21 +14,16 @@ final class EngineStatusModel: ObservableObject {
     var statuses: [EngineKind: EngineStatus] { board.statuses }
 
     private var tasks: [EngineKind: Task<Void, Never>] = [:]
-    private let session: URLSession
 
-    private enum KeyRead: Sendable {
-        case key(String), missing, unreadable
-    }
-
-    init() {
+    private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = EngineCheck.timeout
         configuration.timeoutIntervalForResource = EngineCheck.timeout
-        session = URLSession(configuration: configuration)
-    }
+        return URLSession(configuration: configuration)
+    }()
 
-    deinit {
-        session.invalidateAndCancel()
+    private enum KeyRead: Sendable {
+        case key(String), missing, unreadable
     }
 
     /// Checks This Mac or the Network Mac against its model server.
@@ -36,7 +31,7 @@ final class EngineStatusModel: ObservableObject {
         guard engine != .claude else { return }
         let endpoint = engine == .macbook ? settings.macbook : settings.studio
         let generation = begin(engine, status: .checking)
-        let session = self.session
+        let session = Self.session
         tasks[engine] = Task { [weak self] in
             let result = await EngineCheck.check(endpoint, engine: engine, session: session)
             self?.finish(engine, generation: generation, status: result)
@@ -47,7 +42,7 @@ final class EngineStatusModel: ObservableObject {
     /// pane contacts Anthropic.
     func testClaude(secrets: KeychainSecrets) {
         let generation = begin(.claude, status: .checking)
-        let session = self.session
+        let session = Self.session
         tasks[.claude] = Task { [weak self] in
             let read = await Task.detached { () -> KeyRead in
                 do {
@@ -200,6 +195,7 @@ private struct EngineCard: View {
             Spacer()
             Button("Test", action: test)
                 .disabled(status == .checking)
+                .accessibilityLabel("Test \(engine.displayName)")
         }
     }
 
