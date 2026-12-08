@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import MuninnCore
 import MuninnSpeech
 import MuninnSystem
@@ -70,7 +69,7 @@ struct SettingsView: View {
         case .obsidian: ObsidianTab()
         case .recording: RecordingTab()
         case .vocabulary: VocabularyPane()
-        case .permissions: PermissionsTab()
+        case .permissions: PermissionsPane()
         }
     }
 }
@@ -261,54 +260,5 @@ private struct VocabularyPane: View {
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-// MARK: - Permissions
-
-private struct PermissionsTab: View {
-    @State private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-
-    var body: some View {
-        Form {
-            Section("Microphone") {
-                LabeledContent("Status") {
-                    Text(Self.statusText(microphone))
-                        .foregroundStyle(microphone == .authorized ? .green : .secondary)
-                }
-                Button("Open Microphone settings") {
-                    Self.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-                }
-            }
-            Section("System audio") {
-                Text("macOS does not report this permission. It is requested the first time you record a call.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Open System Audio Recording settings") {
-                    Self.open("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
-    }
-
-    private func refresh() {
-        microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-    }
-
-    private static func statusText(_ status: AVAuthorizationStatus) -> String {
-        switch status {
-        case .authorized: "Allowed"
-        case .denied: "Denied"
-        case .restricted: "Restricted"
-        case .notDetermined: "Not requested yet"
-        @unknown default: "Unknown"
-        }
-    }
-
-    private static func open(_ string: String) {
-        if let url = URL(string: string) { NSWorkspace.shared.open(url) }
     }
 }

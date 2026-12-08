@@ -88,10 +88,10 @@ enum SettingsTab: Hashable, CaseIterable {
     /// The window's content height for this pane.
     var idealHeight: CGFloat {
         switch self {
-        case .engines: 640
+        case .engines, .permissions: 640
         case .accounts, .recording: 600
         case .obsidian: 560
-        case .vocabulary, .permissions: 420
+        case .vocabulary: 420
         }
     }
 }
