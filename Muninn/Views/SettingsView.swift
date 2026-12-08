@@ -66,126 +66,12 @@ struct SettingsView: View {
     @ViewBuilder
     private var pane: some View {
         switch model.settingsTab {
-        case .engines: EnginesTab()
+        case .engines: EnginesPane()
         case .accounts: AccountsTab()
         case .obsidian: ObsidianTab()
         case .recording: RecordingTab()
         case .vocabulary: VocabularyPane()
         case .permissions: PermissionsTab()
-        }
-    }
-}
-
-// MARK: - Engines
-
-private struct EnginesTab: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        Form {
-            Picker("Default engine", selection: model.settingsBinding(\.defaultEngine)) {
-                ForEach(EngineKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
-            }
-            Toggle("Use LLM cleanup", isOn: model.settingsBinding(\.useLLMCleanup))
-
-            EndpointSection(title: EngineKind.macbook.displayName, keyPath: \.macbook)
-            EndpointSection(title: EngineKind.studio.displayName, keyPath: \.studio, urlPrompt: "http://my-mac.local:11434")
-            ClaudeSection()
-        }
-        .formStyle(.grouped)
-    }
-}
-
-private struct EndpointSection: View {
-    @EnvironmentObject private var model: AppModel
-    let title: String
-    let keyPath: WritableKeyPath<MuninnCore.Settings, EngineEndpoint>
-    var urlPrompt: String?
-
-    var body: some View {
-        let endpoint = model.settings[keyPath: keyPath]
-        Section(title) {
-            Picker("API", selection: model.settingsBinding(keyPath.appending(path: \.api))) {
-                Text("Ollama").tag(EndpointAPI.ollama)
-                Text("OpenAI compatible").tag(EndpointAPI.openAICompatible)
-            }
-            DebouncedText("Base URL", value: endpoint.baseURL, prompt: urlPrompt, validate: SettingsValidation.baseURL) { text in
-                set(\.baseURL, text.trimmingCharacters(in: .whitespacesAndNewlines))
-            }
-            if urlPrompt != nil, endpoint.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                SettingsHelp("Set the network Mac's address to use it. Until then it is skipped.")
-            }
-            DebouncedText("Model", value: endpoint.model) { text in
-                set(\.model, text.trimmingCharacters(in: .whitespacesAndNewlines))
-            }
-            DebouncedText("Keep alive", value: endpoint.keepAlive) { text in
-                set(\.keepAlive, text.trimmingCharacters(in: .whitespacesAndNewlines))
-            }
-        }
-    }
-
-    private func set(_ field: WritableKeyPath<EngineEndpoint, String>, _ value: String) -> Problem? {
-        model.updateSettingsFromField { $0[keyPath: keyPath][keyPath: field] = value }
-    }
-}
-
-private struct ClaudeSection: View {
-    @EnvironmentObject private var model: AppModel
-    @State private var apiKey = ""
-    @State private var issue: SettingsIssue?
-
-    private static let efforts = ["low", "medium", "high", "xhigh", "max"]
-
-    var body: some View {
-        let effort = model.settings.claudeEffort
-        Section("Claude") {
-            DebouncedText("Model", value: model.settings.claudeModel) { text in
-                model.updateSettingsFromField { $0.claudeModel = text.trimmingCharacters(in: .whitespacesAndNewlines) }
-            }
-            Picker("Effort", selection: model.settingsBinding(\.claudeEffort)) {
-                ForEach(Self.efforts.contains(effort) ? Self.efforts : Self.efforts + [effort], id: \.self) { Text($0) }
-            }
-            SecureField("API key", text: $apiKey, prompt: Text(model.claudeKeyPresent ? "Replace the saved key" : "sk-ant-..."))
-                .onSubmit(save)
-            HStack {
-                if model.claudeKeyPresent {
-                    Label("Key saved", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                }
-                Spacer()
-                Button("Save", action: save)
-                    .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Remove", role: .destructive, action: remove)
-                    .disabled(!model.claudeKeyPresent)
-            }
-            if let issue {
-                SettingsIssueCard(issue: issue, dismiss: { self.issue = nil })
-            }
-        }
-        .onAppear(perform: model.refreshClaudeKey)
-    }
-
-    private func save() {
-        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return }
-        do {
-            try model.secrets.set(key, for: LiveEnvironmentProbe.claudeKeyName)
-            apiKey = ""
-            issue = nil
-            model.refreshClaudeKey()
-        } catch {
-            issue = .keychainWrite(error, area: .engines, activity: model.activity, retry: save)
-        }
-    }
-
-    private func remove() {
-        do {
-            try model.secrets.delete(LiveEnvironmentProbe.claudeKeyName)
-            apiKey = ""
-            issue = nil
-            model.refreshClaudeKey()
-        } catch {
-            issue = .keychainWrite(error, area: .engines, activity: model.activity, retry: remove)
         }
     }
 }
