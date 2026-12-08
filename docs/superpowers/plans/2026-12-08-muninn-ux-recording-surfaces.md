@@ -68,8 +68,8 @@ which this plan reuses.
    (`ShortcutCapture`). Shortcuts already stored are registered as before.
 5. **Keys are stored as today and shown as the keyboard types them.** A shortcut is stored by the
    US name of the physical key, which is what Carbon registers. Everything that shows a shortcut
-   names the key the current keyboard layout types there, so on AZERTY the key labelled A shows as
-   A, not Q. MuninnCore owns the modifier order and wording (`Hotkey.symbols(keyLabel:)`,
+   names the letter the current keyboard layout types there (digits and function keys keep their
+   names), so on AZERTY the key labelled A shows as A, not Q. MuninnCore owns the modifier order and wording (`Hotkey.symbols(keyLabel:)`,
    `Hotkey.spoken(keyLabel:)`); `HotkeyLabel` in MuninnSystem only supplies the layout's key, on the
    main actor, which the Text Input Source calls need. Accessibility labels spell the modifiers out
    ("Control-Option-Command-R").
