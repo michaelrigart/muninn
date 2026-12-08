@@ -275,6 +275,8 @@ import Testing
         #expect(ProblemStage.playingRecording.area == .recording)
         #expect(ProblemStage.trashingMeeting.phrase == "moving the meeting to the Trash")
         #expect(ProblemStage.trashingMeeting.area == .app)
+        #expect(ProblemStage.checkingEngine.phrase == "checking the engine")
+        #expect(ProblemStage.checkingEngine.area == .engines)
     }
 
     @Test func waitNeedsYouOnlyForReasonsThatDontClear() {
