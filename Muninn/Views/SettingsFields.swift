@@ -86,11 +86,21 @@ private struct KeepFailedFieldEditKey: EnvironmentKey {
     static var defaultValue: ((Problem) -> Void)? { nil }
 }
 
+private struct ShowProblemInActivityKey: EnvironmentKey {
+    static var defaultValue: ((Problem) -> Void)? { nil }
+}
+
 extension EnvironmentValues {
     /// Where a field hands the window a save that failed, when it leaves the screen with the edit still unsaved.
     var keepFailedFieldEdit: ((Problem) -> Void)? {
         get { self[KeepFailedFieldEditKey.self] }
         set { self[KeepFailedFieldEditKey.self] = newValue }
+    }
+
+    /// Opens a problem in Activity, for the problem cards inside fields.
+    var showProblemInActivity: ((Problem) -> Void)? {
+        get { self[ShowProblemInActivityKey.self] }
+        set { self[ShowProblemInActivityKey.self] = newValue }
     }
 }
 
@@ -128,6 +138,7 @@ struct DebouncedText: View {
     @State private var debouncer = Debouncer()
     @FocusState private var focused: Bool
     @Environment(\.keepFailedFieldEdit) private var keepFailedFieldEdit
+    @Environment(\.showProblemInActivity) private var showProblemInActivity
 
     init(
         _ title: String,
@@ -172,7 +183,12 @@ struct DebouncedText: View {
                 ProblemCard(problem: .notice(error), role: .attention, compact: true, handlers: ProblemHandlers())
             }
             if let failure {
-                ProblemCard(problem: failure, compact: true, handlers: ProblemHandlers(tryAgain: { apply() }))
+                ProblemCard(
+                    problem: failure,
+                    compact: true,
+                    handlers: ProblemHandlers(tryAgain: { apply() }),
+                    showInActivity: showProblemInActivity.map { show in { show(failure) } }
+                )
             }
         }
         .onChange(of: text) {
@@ -194,7 +210,10 @@ struct DebouncedText: View {
         .onAppear { flusher?.register(registration) { apply() } }
         .onDisappear {
             flusher?.unregister(registration)
-            if let problem = apply() { keepFailedFieldEdit?(problem) }
+            if let problem = apply(), let keepFailedFieldEdit {
+                keepFailedFieldEdit(problem)
+                adopt(value)
+            }
         }
     }
 
@@ -257,11 +276,16 @@ struct ClientDomainsEditor: View {
     @State private var debouncer = Debouncer()
     @State private var failure: Problem?
     @Environment(\.keepFailedFieldEdit) private var keepFailedFieldEdit
+    @Environment(\.showProblemInActivity) private var showProblemInActivity
 
     init(value: [String: String], commit: @escaping ([String: String]) -> Problem?) {
         self.value = value
         self.commit = commit
-        _rows = State(initialValue: value.sorted { $0.key < $1.key }.map { Row(domain: $0.key, client: $0.value) })
+        _rows = State(initialValue: Self.rows(for: value))
+    }
+
+    private static func rows(for value: [String: String]) -> [Row] {
+        value.sorted { $0.key < $1.key }.map { Row(domain: $0.key, client: $0.value) }
     }
 
     var body: some View {
@@ -269,14 +293,24 @@ struct ClientDomainsEditor: View {
             rowEditors
                 .failedSaveOutline(failure != nil)
             if let failure {
-                ProblemCard(problem: failure, compact: true, handlers: ProblemHandlers(tryAgain: { save() }))
+                ProblemCard(
+                    problem: failure,
+                    compact: true,
+                    handlers: ProblemHandlers(tryAgain: { save() }),
+                    showInActivity: showProblemInActivity.map { show in { show(failure) } }
+                )
             }
         }
         .onChange(of: rows) {
             debouncer.schedule { save() }
         }
         .onDisappear {
-            if let problem = save() { keepFailedFieldEdit?(problem) }
+            if let problem = save(), let keepFailedFieldEdit {
+                keepFailedFieldEdit(problem)
+                debouncer.cancel()
+                rows = Self.rows(for: value)
+                failure = nil
+            }
         }
     }
 

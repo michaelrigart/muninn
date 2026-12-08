@@ -24,6 +24,7 @@ struct SettingsView: View {
         }
         .onChange(of: columnVisibility) { columnVisibility = .all }
         .environment(\.keepFailedFieldEdit, model.keepFailedFieldEdit)
+        .environment(\.showProblemInActivity) { problem in model.showInActivity(problem) }
         .frame(width: Self.width, height: min(max(model.settingsTab.idealHeight, Self.heights.lowerBound), Self.heights.upperBound))
     }
 
