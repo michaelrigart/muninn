@@ -453,6 +453,8 @@ A status block first (recording with elapsed time, or the current processing wor
 or "1 meeting needs attention"); then the record items, by recording state as today (amendment 4):
 when idle, "Record call in <app>" for each watched call in progress and Record a conversation with
 the shortcut; while a call is offered, "Record call in <app>" with the shortcut; otherwise none.
+The other recording controls stay, by state, as today: Not this one; Record all audio and Cancel;
+Flag this moment, Pause or Resume, and Stop recording.
 Then Show live transcript (only while recording); Recent (five meetings with time and status
 dot); Open Meetings ⌘O, Activity, Settings… ⌘,, Quit Muninn ⌘Q. Notices longer than one line open the
 Activity window instead of widening the menu.
