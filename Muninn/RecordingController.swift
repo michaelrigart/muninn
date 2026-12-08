@@ -55,8 +55,10 @@ final class RecordingController: ObservableObject {
     private var watchList: [String]?
     /// The list the running detector was started with; it lags `watchList` while a recording keeps its own detector.
     private var runningWatchList: [String]?
-    private var hotkey: GlobalHotkey?
-    private var hotkeySetting: Hotkey?
+    private var hotkeys: [RecordingShortcut: GlobalHotkey] = [:]
+    private var shortcutSettings: [RecordingShortcut: Hotkey] = [:]
+    private var hotkeysSuspended = false
+    private var listeningSubscription: AnyCancellable?
     private var showPill = true
     private var recheck: (bundleID: String, until: Date)?
 
@@ -87,6 +89,17 @@ final class RecordingController: ObservableObject {
             .sink { [weak self] settings in
                 MainActor.assumeIsolated { self?.apply(settings: settings) }
             }
+        listeningSubscription = model.$listeningShortcut
+            .map { $0 != nil }
+            .removeDuplicates()
+            .sink { [weak self] listening in
+                MainActor.assumeIsolated { self?.setHotkeysSuspended(listening) }
+            }
+    }
+
+    /// The Record shortcut's keys for the call prompt and the menu, or nil while it can't be used.
+    var recordHotkeyHint: Hotkey? {
+        model.shortcutProblems[.record] == nil ? model.settings.recordHotkey : nil
     }
 
     var isActive: Bool {
@@ -150,6 +163,14 @@ final class RecordingController: ObservableObject {
         guard case .offering(let call) = state else { return }
         send(.recordTapped)
         launch(plan: .process(bundleID: call.bundleID, pid: call.pid), call: call)
+    }
+
+    func recordShortcutPressed() {
+        switch RecordingFlow.recordShortcut(in: state) {
+        case .recordCall: record()
+        case .startConversation: startConversation()
+        case .nothing: break
+        }
     }
 
     func decline() {
@@ -589,9 +610,10 @@ final class RecordingController: ObservableObject {
             syncDetector()
             dismissUnwatchedPrompt(settings.watchList)
         }
-        if hotkeySetting != settings.flagHotkey {
-            hotkeySetting = settings.flagHotkey
-            registerHotkey(settings.flagHotkey)
+        let wanted = Dictionary(uniqueKeysWithValues: RecordingShortcut.allCases.map { ($0, settings[keyPath: $0.keyPath]) })
+        if shortcutSettings != wanted {
+            shortcutSettings = wanted
+            registerHotkeys()
         }
         if showPill != settings.showPill {
             showPill = settings.showPill
@@ -641,28 +663,52 @@ final class RecordingController: ObservableObject {
         restartDetector(watchList: list)
     }
 
-    private func registerHotkey(_ setting: Hotkey) {
-        hotkey?.unregister()
-        hotkey = nil
+    private func setHotkeysSuspended(_ suspended: Bool) {
+        guard hotkeysSuspended != suspended else { return }
+        hotkeysSuspended = suspended
+        registerHotkeys()
+    }
+
+    private func registerHotkeys() {
+        for hotkey in hotkeys.values { hotkey.unregister() }
+        hotkeys = [:]
+        guard !hotkeysSuspended else { return }
+        for shortcut in [RecordingShortcut.record, .flag] { register(shortcut) }
+    }
+
+    private func register(_ shortcut: RecordingShortcut) {
+        guard let setting = shortcutSettings[shortcut] else { return }
         do {
-            hotkey = try GlobalHotkey(hotkey: setting) { [weak self] in self?.flag() }
-            model.hotkeyError = nil
+            if shortcut == .flag, let record = shortcutSettings[.record], record.hasSameKeys(as: setting) {
+                throw HotkeyError.unsupported(setting)
+            }
+            hotkeys[shortcut] = try GlobalHotkey(hotkey: setting) { [weak self] in
+                switch shortcut {
+                case .record: self?.recordShortcutPressed()
+                case .flag: self?.flag()
+                }
+            }
+            setProblem(nil, for: shortcut)
         } catch {
-            logger.error("Registering the flag hotkey failed: \(String(describing: error), privacy: .public)")
-            let keys = HotkeyText.format(setting)
+            logger.error("Registering the \(shortcut.noun, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            let keys = HotkeyLabel.symbols(setting)
             var details = ProblemTranslator.problem(for: error, in: ProblemContext(stage: .recording)).details
             if case HotkeyError.status(let status) = error {
                 details.errorDomain = "OSStatus"
                 details.errorCode = Int(status)
             }
-            let problem: Problem
             if case HotkeyError.unsupported = error {
-                problem = Problems.hotkeyUnsupported(.flag, keys: keys, details: details)
+                setProblem(Problems.hotkeyUnsupported(shortcut, keys: keys, details: details), for: shortcut)
             } else {
-                problem = Problems.hotkeyInUse(.flag, keys: keys, details: details)
+                setProblem(Problems.hotkeyInUse(shortcut, keys: keys, details: details), for: shortcut)
             }
-            model.hotkeyError = problem
-            post(problem)
         }
+    }
+
+    /// Posts a problem only when it differs from the one the shortcut already holds, so suspending and resuming doesn't post it again.
+    private func setProblem(_ problem: Problem?, for shortcut: RecordingShortcut) {
+        guard model.shortcutProblems[shortcut] != problem else { return }
+        model.shortcutProblems[shortcut] = problem
+        if let problem { post(problem) }
     }
 }

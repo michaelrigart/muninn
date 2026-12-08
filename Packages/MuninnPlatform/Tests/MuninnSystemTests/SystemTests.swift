@@ -449,3 +449,42 @@ func aReadableKeyIsNeverUnreadable(secrets: Result<String?, Error>) async {
         try EngineClients.endpointClient(blank, engine: .studio)
     }
 }
+
+@Test(arguments: [
+    (kVK_ANSI_R, "R"),
+    (kVK_ANSI_7, "7"),
+    (kVK_F5, "F5"),
+])
+func hotkeyParserNamesTheKeyForItsCode(code: Int, name: String) {
+    #expect(HotkeyParser.key(forKeyCode: code) == name)
+    #expect(HotkeyParser.carbon(Hotkey(key: name, modifiers: ["command"]))?.keyCode == UInt32(code))
+}
+
+@Test func hotkeyParserHasNoNameForKeysItDoesNotRegister() {
+    #expect(HotkeyParser.key(forKeyCode: kVK_Return) == nil)
+}
+
+@MainActor
+private func keyboardLayout(_ id: String) -> TISInputSource? {
+    let list = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
+    return list.first { source in
+        guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return false }
+        return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String == id
+    }
+}
+
+@MainActor @Test func hotkeyLabelFollowsTheFrenchLayoutForLetters() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.key(Hotkey(key: "Q", modifiers: ["command"]), layout: french) == "A")
+}
+
+@MainActor @Test func hotkeyLabelKeepsDigitAndFunctionKeyNamesOnTheFrenchLayout() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.key(Hotkey(key: "F5", modifiers: ["command"]), layout: french) == "F5")
+    #expect(HotkeyLabel.key(Hotkey(key: "7", modifiers: ["command"]), layout: french) == "7")
+}
+
+@MainActor @Test func hotkeyLabelOnTheUSLayoutIsTheStoredLetter() throws {
+    let us = try #require(keyboardLayout("com.apple.keylayout.US"))
+    #expect(HotkeyLabel.key(Hotkey(key: "Q", modifiers: ["command"]), layout: us) == "Q")
+}

@@ -192,7 +192,7 @@ private struct RecordingTab: View {
                     guard let hotkey = HotkeyText.parse(text) else { return nil }
                     return { $0.flagHotkey = hotkey }
                 }
-                if let hotkeyError = model.hotkeyError {
+                if let hotkeyError = model.shortcutProblems[.flag] {
                     ProblemCard(
                         problem: hotkeyError,
                         compact: true,

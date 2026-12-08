@@ -19,6 +19,10 @@ public enum HotkeyParser {
         return (UInt32(keyCode), modifiers)
     }
 
+    public static func key(forKeyCode keyCode: Int) -> String? {
+        keyNames[keyCode]
+    }
+
     private static let modifierFlags: [String: UInt32] = [
         "control": UInt32(controlKey),
         "option": UInt32(optionKey),
@@ -38,6 +42,51 @@ public enum HotkeyParser {
         "F1": kVK_F1, "F2": kVK_F2, "F3": kVK_F3, "F4": kVK_F4, "F5": kVK_F5, "F6": kVK_F6,
         "F7": kVK_F7, "F8": kVK_F8, "F9": kVK_F9, "F10": kVK_F10, "F11": kVK_F11, "F12": kVK_F12,
     ]
+
+    private static let keyNames: [Int: String] = Dictionary(uniqueKeysWithValues: keyCodes.map { ($1, $0) })
+}
+
+@MainActor
+public enum HotkeyLabel {
+    public static func key(_ hotkey: Hotkey, layout: TISInputSource? = nil) -> String {
+        let stored = hotkey.key.uppercased()
+        guard stored.count == 1, stored.first?.isLetter == true,
+              let code = HotkeyParser.carbon(Hotkey(key: stored, modifiers: ["command"]))?.keyCode,
+              let typed = typed(keyCode: UInt16(code), layout: layout ?? TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue())
+        else { return stored }
+        return typed
+    }
+
+    public static func symbols(_ hotkey: Hotkey) -> String {
+        hotkey.symbols(keyLabel: key(hotkey))
+    }
+
+    public static func spoken(_ hotkey: Hotkey) -> String {
+        hotkey.spoken(keyLabel: key(hotkey))
+    }
+
+    private static func typed(keyCode: UInt16, layout: TISInputSource) -> String? {
+        guard let pointer = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
+        guard let bytes = CFDataGetBytePtr(data) else { return nil }
+        var deadKeys: UInt32 = 0
+        var characters = [UniChar](repeating: 0, count: 4)
+        var length = 0
+        let status = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
+            UCKeyTranslate(
+                layout, keyCode, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, characters.count, &length, &characters
+            )
+        }
+        guard status == noErr, length > 0 else { return nil }
+        let text = String(utf16CodeUnits: characters, count: length).uppercased()
+        guard let first = text.unicodeScalars.first, !first.properties.generalCategory.isControlOrFormat else { return nil }
+        return text
+    }
+}
+
+private extension Unicode.GeneralCategory {
+    var isControlOrFormat: Bool { self == .control || self == .format || self == .unassigned }
 }
 
 public enum HotkeyText {

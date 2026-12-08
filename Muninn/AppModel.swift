@@ -131,8 +131,10 @@ final class AppModel: ObservableObject {
     @Published var signInNeeded: Set<String> = []
     /// Meetings whose event is being fetched for a change. Exports and regeneration wait for it.
     @Published var eventChangesInFlight: Set<MeetingID> = []
-    /// Why the flag hotkey couldn't be registered, if it couldn't.
-    @Published var hotkeyError: Problem?
+    /// Why each shortcut couldn't be registered, if it couldn't.
+    @Published var shortcutProblems: [RecordingShortcut: Problem] = [:]
+    /// The shortcut whose recorder is listening; Muninn's own shortcuts are off meanwhile.
+    @Published var listeningShortcut: RecordingShortcut?
     /// Why the last settings save failed, shown as the Settings window's card until a save succeeds or the card is dismissed.
     @Published var settingsProblem: Problem?
     /// The text-field edits whose save failed, which the Settings window shows over the stored settings until a save succeeds.
