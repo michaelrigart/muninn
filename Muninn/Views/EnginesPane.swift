@@ -19,6 +19,8 @@ final class EngineStatusModel: ObservableObject {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = EngineCheck.timeout
         configuration.timeoutIntervalForResource = EngineCheck.timeout
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
     }()
 
