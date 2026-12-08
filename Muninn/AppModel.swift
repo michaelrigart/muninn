@@ -136,7 +136,7 @@ final class AppModel: ObservableObject {
     /// Why the settings couldn't be saved, and the settings that failed, so the card can save them again.
     @Published var settingsProblem: Problem?
     @Published private(set) var failedSettings: MuninnCore.Settings?
-    /// The settings a text field failed to save, until that field hands them to the card or a save succeeds.
+    /// The settings a text field failed to save, until that field hands them to the card or any save succeeds.
     private var failedFieldSettings: MuninnCore.Settings?
     /// What the pipeline is running and what waits for its turn.
     @Published private(set) var pipelineSnapshot = PipelineSnapshot.idle
@@ -551,7 +551,7 @@ final class AppModel: ObservableObject {
         failedSettings = failed
     }
 
-    /// Writes the settings and adopts them; a successful save clears the window's card. Returns the problem when it fails,
+    /// Writes the settings and adopts them; a successful save clears the window's card and any field's failed edit. Returns the problem when it fails,
     /// after recording it in Activity. A cancelled save is silent and returns nil, as it always was.
     private func persist(_ s: MuninnCore.Settings) -> Problem? {
         do {
@@ -565,6 +565,7 @@ final class AppModel: ObservableObject {
         }
         settingsProblem = nil
         failedSettings = nil
+        failedFieldSettings = nil
         settingsBox.value = s
         settings = s
         return nil
