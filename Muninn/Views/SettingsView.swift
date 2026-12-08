@@ -23,8 +23,6 @@ struct SettingsView: View {
             detail
         }
         .onChange(of: columnVisibility) { columnVisibility = .all }
-        .environment(\.keepFailedFieldEdit, model.keepFailedFieldEdit)
-        .environment(\.showProblemInActivity) { problem in model.showInActivity(problem) }
         .frame(width: Self.width, height: min(max(model.settingsTab.idealHeight, Self.heights.lowerBound), Self.heights.upperBound))
     }
 
@@ -50,7 +48,7 @@ struct SettingsView: View {
                     ProblemCard(
                         problem: problem,
                         compact: true,
-                        handlers: model.problemHandlers(tryAgain: model.failedSettings.map { failed in { model.saveSettings(failed) } }),
+                        handlers: model.problemHandlers(tryAgain: { model.retrySettings() }),
                         showInActivity: { model.showInActivity(problem) },
                         onDismiss: { model.dismissSettingsProblem() }
                     )
@@ -119,20 +117,25 @@ private struct ObsidianTab: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
+        let settings = model.editedSettings
         Form {
             Section("Vault") {
                 HStack {
-                    DebouncedText("Vault path", value: model.settings.vaultPath, prompt: "Choose your Obsidian vault folder") { text in
-                        model.updateSettingsFromField { $0.vaultPath = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    DebouncedText(
+                        "Vault path", id: "obsidian.vaultPath", value: settings.vaultPath, prompt: "Choose your Obsidian vault folder"
+                    ) { text in
+                        { $0.vaultPath = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                     Button("Choose…", action: chooseVault)
                 }
-                DebouncedText("Note pattern", value: model.settings.notePattern, validate: SettingsValidation.notePattern) { text in
-                    model.updateSettingsFromField { $0.notePattern = text }
+                DebouncedText(
+                    "Note pattern", id: "obsidian.notePattern", value: settings.notePattern, validate: SettingsValidation.notePattern
+                ) { text in
+                    { $0.notePattern = text }
                 }
                 SettingsHelp("Placeholders: {area}, {client}, {date}, {title}. {title} is required.")
-                DebouncedText("Inbox folder", value: model.settings.inboxFolder) { text in
-                    model.updateSettingsFromField { $0.inboxFolder = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                DebouncedText("Inbox folder", id: "obsidian.inboxFolder", value: settings.inboxFolder) { text in
+                    { $0.inboxFolder = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 }
             }
             Section("Filing") {
@@ -141,8 +144,8 @@ private struct ObsidianTab: View {
                 Toggle("Include the audio", isOn: model.settingsBinding(\.vaultIncludesAudio))
             }
             Section("Client domains") {
-                ClientDomainsEditor(value: model.settings.clientDomains) { domains in
-                    model.updateSettingsFromField { $0.clientDomains = domains }
+                ClientDomainsEditor(id: "obsidian.clientDomains", value: settings.clientDomains) { domains in
+                    { $0.clientDomains = domains }
                 }
             }
         }
@@ -167,24 +170,27 @@ private struct RecordingTab: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
+        let settings = model.editedSettings
         Form {
             Section("Watch list") {
                 DebouncedText(
                     "Bundle identifiers, one per line",
-                    value: model.settings.watchList.joined(separator: "\n"),
+                    id: "recording.watchList",
+                    value: settings.watchList.joined(separator: "\n"),
                     multiline: true
                 ) { text in
-                    model.updateSettingsFromField { $0.watchList = SettingsValidation.lines(text) }
+                    { $0.watchList = SettingsValidation.lines(text) }
                 }
             }
             Section("Flag") {
                 DebouncedText(
                     "Flag hotkey",
-                    value: HotkeyText.format(model.settings.flagHotkey),
+                    id: "recording.flagHotkey",
+                    value: HotkeyText.format(settings.flagHotkey),
                     validate: SettingsValidation.hotkey
                 ) { text in
                     guard let hotkey = HotkeyText.parse(text) else { return nil }
-                    return model.updateSettingsFromField { $0.flagHotkey = hotkey }
+                    return { $0.flagHotkey = hotkey }
                 }
                 if let hotkeyError = model.hotkeyError {
                     ProblemCard(
@@ -215,7 +221,7 @@ private struct LiveModelPicker: View {
     var body: some View {
         let ids = SpeechModelID.allCases.filter(\.supportsLive).map(\.rawValue)
         Picker("Live model", selection: Binding(
-            get: { SpeechModelID.liveModel(named: model.settings.liveModel).rawValue },
+            get: { SpeechModelID.liveModel(named: model.editedSettings.liveModel).rawValue },
             set: { value in model.updateSettings { $0.liveModel = value } }
         )) {
             ForEach(ids, id: \.self) { Text($0) }
@@ -245,10 +251,11 @@ private struct VocabularyPane: View {
             Section {
                 DebouncedText(
                     "Names and terms, one per line",
-                    value: model.settings.dictionary.joined(separator: "\n"),
+                    id: "vocabulary.terms",
+                    value: model.editedSettings.dictionary.joined(separator: "\n"),
                     multiline: true
                 ) { text in
-                    model.updateSettingsFromField { $0.dictionary = SettingsValidation.lines(text) }
+                    { $0.dictionary = SettingsValidation.lines(text) }
                 }
                 SettingsHelp("Muninn gives these to the speech model, so names and terms come out right.")
             }

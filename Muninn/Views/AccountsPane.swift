@@ -29,7 +29,7 @@ struct AccountsPane: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.m) {
                 youCard
-                ForEach(model.settings.accounts, id: \.id) { account in
+                ForEach(model.editedSettings.accounts, id: \.id) { account in
                     accountCard(account)
                 }
                 Button("Add account…", action: add)
@@ -51,8 +51,10 @@ struct AccountsPane: View {
         VStack(alignment: .leading, spacing: Space.s) {
             cardTitle("You")
             SettingsRow("Your name") {
-                DebouncedText("Your name", value: model.settings.userName, prompt: model.resolvedUserName, flusher: flusher) { text in
-                    model.updateSettingsFromField { $0.userName = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                DebouncedText(
+                    "Your name", id: "you.name", value: model.editedSettings.userName, prompt: model.resolvedUserName, flusher: flusher
+                ) { text in
+                    { $0.userName = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 }
             }
             SettingsHelp("Your lines in transcripts and recaps carry this name. Empty uses the first name of this Mac's user.")
@@ -131,34 +133,35 @@ struct AccountsPane: View {
     @ViewBuilder
     private func fields(_ account: AccountSettings) -> some View {
         SettingsRow("Name") {
-            DebouncedText("Name", value: account.displayName, flusher: flusher) { text in
+            DebouncedText("Name", id: "account.\(account.id).name", value: account.displayName, flusher: flusher) { text in
                 let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty else { return nil }
-                return updateFromField(account.id) { $0.displayName = name }
+                return accountEdit(account.id) { $0.displayName = name }
             }
         }
         SettingsRow("Client ID") {
-            DebouncedText("Client ID", value: account.clientID, flusher: flusher) { text in
-                updateFromField(account.id) { $0.clientID = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            DebouncedText("Client ID", id: "account.\(account.id).clientID", value: account.clientID, flusher: flusher) { text in
+                accountEdit(account.id) { $0.clientID = text.trimmingCharacters(in: .whitespacesAndNewlines) }
             }
         }
         SettingsRow("Tenant") {
-            DebouncedText("Tenant", value: account.tenant, flusher: flusher) { text in
-                updateFromField(account.id) { $0.tenant = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            DebouncedText("Tenant", id: "account.\(account.id).tenant", value: account.tenant, flusher: flusher) { text in
+                accountEdit(account.id) { $0.tenant = text.trimmingCharacters(in: .whitespacesAndNewlines) }
             }
         }
         SettingsRow("Vault area") {
-            DebouncedText("Vault area", value: account.vaultArea, flusher: flusher) { text in
-                updateFromField(account.id) { $0.vaultArea = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            DebouncedText("Vault area", id: "account.\(account.id).vaultArea", value: account.vaultArea, flusher: flusher) { text in
+                accountEdit(account.id) { $0.vaultArea = text.trimmingCharacters(in: .whitespacesAndNewlines) }
             }
         }
         SettingsRow("Your addresses (comma separated)") {
             DebouncedText(
                 "Your addresses (comma separated)",
+                id: "account.\(account.id).selfAddresses",
                 value: account.selfAddresses.joined(separator: ", "),
                 flusher: flusher
             ) { text in
-                updateFromField(account.id) { $0.selfAddresses = SettingsValidation.commaList(text) }
+                accountEdit(account.id) { $0.selfAddresses = SettingsValidation.commaList(text) }
             }
         }
     }
@@ -219,8 +222,8 @@ struct AccountsPane: View {
         return name.isEmpty ? nil : name
     }
 
-    /// A change to one account's settings, for `updateSettings` or `updateSettingsFromField`.
-    private func accountEdit(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) -> (inout MuninnCore.Settings) -> Void {
+    /// A change to one account's settings, for `updateSettings` or a field; it changes nothing once the account is gone.
+    private func accountEdit(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) -> SettingsChange {
         { settings in
             guard let index = settings.accounts.firstIndex(where: { $0.id == id }) else { return }
             change(&settings.accounts[index])
@@ -230,11 +233,6 @@ struct AccountsPane: View {
     /// A save by something other than a field: a failure shows as the window's card.
     private func update(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) {
         model.updateSettings(accountEdit(id, change))
-    }
-
-    /// A save by a text field: a failure shows under the field.
-    private func updateFromField(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) -> Problem? {
-        model.updateSettingsFromField(accountEdit(id, change))
     }
 
     private func signInHandlers(_ id: String) -> ProblemHandlers {

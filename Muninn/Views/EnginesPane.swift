@@ -129,7 +129,7 @@ private struct EngineCard: View {
 
     private static let efforts = ["low", "medium", "high", "xhigh", "max"]
 
-    private var isDefault: Bool { model.settings.defaultEngine == engine }
+    private var isDefault: Bool { model.editedSettings.defaultEngine == engine }
 
     private var status: EngineStatus {
         statusModel.statuses[engine] ?? (engine == .claude ? .key(model.claudeKey) : .checking)
@@ -222,19 +222,23 @@ private struct EngineCard: View {
     @ViewBuilder
     private var fields: some View {
         if let path = endpointPath {
-            let endpoint = model.settings[keyPath: path]
+            let endpoint = model.editedSettings[keyPath: path]
             VStack(alignment: .leading, spacing: Space.s) {
                 SettingsRow("Model") {
-                    DebouncedText("Model", value: endpoint.model) { text in
-                        set(path, \.model, text)
+                    DebouncedText("Model", id: "engine.\(engine.rawValue).model", value: endpoint.model) { text in
+                        endpointChange(path, \.model, text)
                     }
                 }
                 if engine == .studio {
                     SettingsRow("Base URL") {
                         DebouncedText(
-                            "Base URL", value: endpoint.baseURL, prompt: "http://my-mac.local:11434", validate: SettingsValidation.baseURL
+                            "Base URL",
+                            id: "engine.\(engine.rawValue).baseURL",
+                            value: endpoint.baseURL,
+                            prompt: "http://my-mac.local:11434",
+                            validate: SettingsValidation.baseURL
                         ) { text in
-                            set(path, \.baseURL, text)
+                            endpointChange(path, \.baseURL, text)
                         }
                     }
                     SettingsHelp("Muninn skips the Network Mac until it has an address.")
@@ -243,8 +247,8 @@ private struct EngineCard: View {
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
                 SettingsRow("Model") {
-                    DebouncedText("Model", value: model.settings.claudeModel) { text in
-                        model.updateSettingsFromField { $0.claudeModel = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    DebouncedText("Model", id: "claude.model", value: model.editedSettings.claudeModel) { text in
+                        { $0.claudeModel = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                 }
                 SettingsRow("API key") {
@@ -269,7 +273,7 @@ private struct EngineCard: View {
     @ViewBuilder
     private var advancedFields: some View {
         if let path = endpointPath {
-            let endpoint = model.settings[keyPath: path]
+            let endpoint = model.editedSettings[keyPath: path]
             VStack(alignment: .leading, spacing: Space.s) {
                 SettingsRow("API") {
                     Picker("API", selection: model.settingsBinding(path.appending(path: \.api))) {
@@ -280,21 +284,23 @@ private struct EngineCard: View {
                 SettingsHelp("Ollama, or a server that speaks the OpenAI API.")
                 if engine == .macbook {
                     SettingsRow("Base URL") {
-                        DebouncedText("Base URL", value: endpoint.baseURL, validate: SettingsValidation.baseURL) { text in
-                            set(path, \.baseURL, text)
+                        DebouncedText(
+                            "Base URL", id: "engine.\(engine.rawValue).baseURL", value: endpoint.baseURL, validate: SettingsValidation.baseURL
+                        ) { text in
+                            endpointChange(path, \.baseURL, text)
                         }
                     }
                     SettingsHelp("Where the model server listens; Ollama's is http://127.0.0.1:11434.")
                 }
                 SettingsRow("Keep alive") {
-                    DebouncedText("Keep alive", value: endpoint.keepAlive) { text in
-                        set(path, \.keepAlive, text)
+                    DebouncedText("Keep alive", id: "engine.\(engine.rawValue).keepAlive", value: endpoint.keepAlive) { text in
+                        endpointChange(path, \.keepAlive, text)
                     }
                 }
                 SettingsHelp("How long the server keeps the model loaded after a recap, for example 10m.")
             }
         } else {
-            let effort = model.settings.claudeEffort
+            let effort = model.editedSettings.claudeEffort
             VStack(alignment: .leading, spacing: Space.s) {
                 SettingsRow("Effort") {
                     Picker("Effort", selection: model.settingsBinding(\.claudeEffort)) {
@@ -308,13 +314,14 @@ private struct EngineCard: View {
 
     // MARK: Saving
 
-    private func set(
+    /// The change a field of this card's endpoint makes: its trimmed text.
+    private func endpointChange(
         _ path: WritableKeyPath<MuninnCore.Settings, EngineEndpoint>,
         _ field: WritableKeyPath<EngineEndpoint, String>,
         _ text: String
-    ) -> Problem? {
+    ) -> SettingsChange {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return model.updateSettingsFromField { $0[keyPath: path][keyPath: field] = value }
+        return { $0[keyPath: path][keyPath: field] = value }
     }
 
     private func save() {
