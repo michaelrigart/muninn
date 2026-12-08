@@ -258,7 +258,8 @@ public struct Settings: Codable, Equatable, Sendable {
         dictionary = c.lossy([String].self, .dictionary, default: d.dictionary)
         watchList = c.lossy([String].self, .watchList, default: d.watchList)
         flagHotkey = Self.merged(c, .flagHotkey, default: d.flagHotkey) { try Hotkey(from: $0, defaults: $1) }
-        recordHotkey = Self.merged(c, .recordHotkey, default: d.recordHotkey) { try Hotkey(from: $0, defaults: $1) }
+        let recordDefault = !c.contains(.recordHotkey) && flagHotkey.hasSameKeys(as: Settings.defaultRecordHotkey) ? d.flagHotkey : d.recordHotkey
+        recordHotkey = Self.merged(c, .recordHotkey, default: recordDefault) { try Hotkey(from: $0, defaults: $1) }
         showPill = c.lossy(Bool.self, .showPill, default: d.showPill)
         liveModel = c.lossy(String.self, .liveModel, default: d.liveModel)
         finalModel = c.lossy(String.self, .finalModel, default: d.finalModel)

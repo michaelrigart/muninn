@@ -964,6 +964,36 @@ struct StorageTests {
         #expect(SettingsStore(file: file).load().recordHotkey == Settings.defaults.recordHotkey)
     }
 
+    @Test func aFlagHotkeyOnTheRecordDefaultMovesRecordToTheFlagDefault() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("settings.json")
+        try Data(#"{"flagHotkey":{"key":"R","modifiers":["control","option","command"]}}"#.utf8).write(to: file)
+        let loaded = SettingsStore(file: file).load()
+        #expect(loaded.flagHotkey == Settings.defaultRecordHotkey)
+        #expect(loaded.recordHotkey == Settings.defaults.flagHotkey)
+    }
+
+    @Test func storedRecordAndFlagHotkeysAreNeverChanged() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("settings.json")
+        try Data(#"{"flagHotkey":{"key":"R","modifiers":["control","option","command"]},"recordHotkey":{"key":"R","modifiers":["control","option","command"]}}"#.utf8).write(to: file)
+        let loaded = SettingsStore(file: file).load()
+        #expect(loaded.flagHotkey == Settings.defaultRecordHotkey)
+        #expect(loaded.recordHotkey == Settings.defaultRecordHotkey)
+    }
+
+    @Test func aFileWithNeitherHotkeyGetsBothDefaults() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("settings.json")
+        try Data("{}".utf8).write(to: file)
+        let loaded = SettingsStore(file: file).load()
+        #expect(loaded.flagHotkey == Settings.defaults.flagHotkey)
+        #expect(loaded.recordHotkey == Settings.defaultRecordHotkey)
+    }
+
     @Test func partialAccountMergesOntoMatchingDefault() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
