@@ -106,6 +106,15 @@ struct ProcessingDisplayTests {
         #expect(ProcessingDisplay.attentionLine(count: 3) == "3 meetings need attention")
     }
 
+    @Test func theWorkLineCutsALongTitle() {
+        let title = "Quarterly planning with the supplier and the finance team about the new contract"
+        let snapshot = PipelineSnapshot(current: work(a, .writingRecap), queued: [])
+        let line = ProcessingDisplay.workLine(meetings: [meeting(a, .summarizing, title: title)], snapshot: snapshot)
+        #expect(line?.contains(MenuText.oneLine(title, limit: 32)) == true)
+        #expect(line?.contains(title) == false)
+        #expect(line?.hasSuffix("step 4 of 4") == true)
+    }
+
     @Test func attentionReasonNamesTheCause() {
         #expect(ProcessingDisplay.attentionReason(meeting(a, .waiting(.thisMacUnreachable)), api: .ollama) == Problems.thisMacServerNotRunning(api: .ollama, claudeKeyPresent: false, waiting: true).title)
         #expect(ProcessingDisplay.attentionReason(meeting(a, .failed(Problems.claudeBusy())), api: .ollama) == Problems.claudeBusy().title)
