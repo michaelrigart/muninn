@@ -384,8 +384,8 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
    the problem shows under the field and the text stays. Switch to Engines: the window card shows
    it. Or close Settings and reopen it: the window card shows it. Make the folder writable again
    (`chmod u+w "$scratch/muninn"`) and press Try again: the edit is saved. On Obsidian, make a Client
-   domains row fail to save, then scroll to the top: the problem shows once, under the editor or on
-   the window card, not both.
+   domains row fail to save, then scroll to the top and back: the problem shows once, on the window
+   card, and the editor shows the stored domains. A field's problem card offers Show in Activity.
 6. Add, sign in to, sign out of and remove an account; a removal refused for a busy meeting shows on
    that account's card.
 7. The owner accepts the look of the Settings window.
