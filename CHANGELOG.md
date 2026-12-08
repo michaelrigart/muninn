@@ -11,6 +11,15 @@ whether it is compatible with the one before. Each section says what changed.
 
 - A recording stopped while it was still starting is kept and transcribed when it already holds
   audio, instead of being deleted.
+- Settings is a sidebar window, and its Dictionary pane is now called Vocabulary.
+- Each engine is a card with its status and a Test button. This Mac and the Network Mac are
+  checked as you open Settings; Claude is checked only when you test it.
+- Each Microsoft account is a card with its own status and problems.
+- A setting that fails to save shows its problem next to the field and keeps what you typed.
+
+### Fixed
+
+- Settings no longer says there is no Claude key when the key can't be read.
 
 ## [20261108-0006] - 2026-11-08
 
