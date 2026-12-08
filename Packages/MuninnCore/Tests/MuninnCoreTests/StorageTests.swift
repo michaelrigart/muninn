@@ -729,6 +729,7 @@ struct StorageTests {
         #expect(d.inboxFolder == "Inbox")
         #expect(d.notePattern == "Meetings/{client}/{date} {title}.md")
         #expect(d.flagHotkey == Hotkey(key: "F", modifiers: ["control", "option", "command"]))
+        #expect(d.recordHotkey == Hotkey(key: "R", modifiers: ["control", "option", "command"]))
         #expect(d.watchList.count == 12)
         #expect(d.dictionary.isEmpty)
         #expect(d.userName == "")
@@ -865,6 +866,7 @@ struct StorageTests {
         #expect(loaded.macbook == EngineEndpoint(api: .ollama, baseURL: "http://127.0.0.1:11434", model: "llama3", keepAlive: "0"))
         #expect(loaded.studio == EngineEndpoint(api: .ollama, baseURL: "http://studio:11434", model: "gpt-oss:20b", keepAlive: "10m"))
         #expect(loaded.flagHotkey == Hotkey(key: "G", modifiers: ["control", "option", "command"]))
+        #expect(loaded.recordHotkey == Settings.defaults.recordHotkey)
         #expect(loaded.accounts == [AccountSettings(id: "acme", displayName: "acme", vaultArea: "acme", tenant: "organizations", clientID: "", selfAddresses: [])])
         #expect(loaded.userName == "")
     }
@@ -948,6 +950,18 @@ struct StorageTests {
         #expect(loaded.showPill == Settings.defaults.showPill)
         #expect(loaded.macbook == EngineEndpoint(api: .ollama, baseURL: "http://127.0.0.1:11434", model: "qwen3:8b", keepAlive: "5m"))
         #expect(loaded.flagHotkey == Settings.defaults.flagHotkey)
+    }
+
+    @Test func partialRecordHotkeyMergesTheRecordDefault() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("settings.json")
+        try Data(#"{"recordHotkey":{"key":"G"}}"#.utf8).write(to: file)
+        #expect(SettingsStore(file: file).load().recordHotkey == Hotkey(key: "G", modifiers: ["control", "option", "command"]))
+        try Data(#"{"recordHotkey":{"modifiers":["command","shift"]}}"#.utf8).write(to: file)
+        #expect(SettingsStore(file: file).load().recordHotkey == Hotkey(key: "R", modifiers: ["command", "shift"]))
+        try Data(#"{"recordHotkey":"R"}"#.utf8).write(to: file)
+        #expect(SettingsStore(file: file).load().recordHotkey == Settings.defaults.recordHotkey)
     }
 
     @Test func partialAccountMergesOntoMatchingDefault() throws {

@@ -123,12 +123,12 @@ public enum Problems {
         Problem(severity: .problem, title: "Muninn couldn't update all the transcript files", explanation: "Your change is saved in Muninn, but the Markdown transcript in the meeting's folder may still show the earlier speakers. Try again to update it.", actions: [.tryAgain], details: details)
     }
 
-    public static func hotkeyInUse(keys: String, details: ProblemDetails = ProblemDetails()) -> Problem {
-        Problem(severity: .problem, title: "The shortcut \(keys) is used by another app", explanation: "Choose another shortcut in Recording settings, or quit the app that uses it.", actions: [.recordingSettings], details: details)
+    public static func hotkeyInUse(_ shortcut: RecordingShortcut, keys: String, details: ProblemDetails = ProblemDetails()) -> Problem {
+        Problem(severity: .problem, title: "The \(shortcut.noun) \(keys) is used by another app", explanation: "Choose another shortcut in Recording settings, or quit the app that uses it.", actions: [.recordingSettings], details: details)
     }
 
-    public static func hotkeyUnsupported(keys: String, details: ProblemDetails = ProblemDetails()) -> Problem {
-        Problem(severity: .problem, title: "The shortcut \(keys) can't be used", explanation: "Choose another shortcut in Recording settings.", actions: [.recordingSettings], details: details)
+    public static func hotkeyUnsupported(_ shortcut: RecordingShortcut, keys: String, details: ProblemDetails = ProblemDetails()) -> Problem {
+        Problem(severity: .problem, title: "The \(shortcut.noun) \(keys) can't be used", explanation: "Choose another shortcut in Recording settings.", actions: [.recordingSettings], details: details)
     }
 
     public static func somethingWentWrong(stage: ProblemStage, details: ProblemDetails = ProblemDetails()) -> Problem {

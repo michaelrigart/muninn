@@ -657,9 +657,9 @@ final class RecordingController: ObservableObject {
             }
             let problem: Problem
             if case HotkeyError.unsupported = error {
-                problem = Problems.hotkeyUnsupported(keys: keys, details: details)
+                problem = Problems.hotkeyUnsupported(.flag, keys: keys, details: details)
             } else {
-                problem = Problems.hotkeyInUse(keys: keys, details: details)
+                problem = Problems.hotkeyInUse(.flag, keys: keys, details: details)
             }
             model.hotkeyError = problem
             post(problem)
