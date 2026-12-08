@@ -60,14 +60,18 @@ which this plan reuses.
    The recorder takes only key events for its own window. Listening ends on Escape, on a click on
    the recorder, on an accepted shortcut, on pressing the shortcut it already has (nothing is
    saved), when the pane disappears, and when the recorder's window stops being the key window.
-4. **A recorded shortcut needs control or option.** With only ⌘ or ⇧⌘, one stray ⌘Q or ⌘Z in the
-   recorder would take that command away from every app while Muninn runs. Which keys a recorder
+4. **A recorded shortcut needs two of control, option and command.** A Carbon hot key takes its
+   combination away from every app while Muninn runs: with one, a stray ⌘Q or ⌘Z in the recorder,
+   or a chosen ⌥E (a dead key) or ⌃A (line start in every text field), stops working everywhere.
+   The defaults pass. Which keys a recorder
    accepts, and in which order it refuses, is a MuninnCore function with tests
    (`ShortcutCapture`). Shortcuts already stored are registered as before.
 5. **Keys are stored as today and shown as the keyboard types them.** A shortcut is stored by the
    US name of the physical key, which is what Carbon registers. Everything that shows a shortcut
    names the key the current keyboard layout types there, so on AZERTY the key labelled A shows as
-   A, not Q (`HotkeyLabel` in MuninnSystem). Accessibility labels spell the modifiers out
+   A, not Q. MuninnCore owns the modifier order and wording (`Hotkey.symbols(keyLabel:)`,
+   `Hotkey.spoken(keyLabel:)`); `HotkeyLabel` in MuninnSystem only supplies the layout's key, on the
+   main actor, which the Text Input Source calls need. Accessibility labels spell the modifiers out
    ("Control-Option-Command-R").
 6. **The recorder, the app picker and the model pickers save as controls** (`updateSettings`):
    a failed save shows the stored value again and the window's card offers Try again, as
@@ -121,7 +125,7 @@ which this plan reuses.
 **Files:**
 - Create: `Packages/MuninnCore/Sources/MuninnCore/Pipeline/RecordingShortcut.swift`
 - Modify: `Packages/MuninnCore/Sources/MuninnCore/Storage/Settings.swift` (`recordHotkey`,
-  `Hotkey.symbols`, `Hotkey.hasSameKeys(as:)`)
+  `Hotkey.symbols(keyLabel:)`, `Hotkey.spoken(keyLabel:)`, `Hotkey.hasSameKeys(as:)`)
 - Modify: `Packages/MuninnCore/Sources/MuninnCore/Problems/Problems.swift:126-132`
 - Create: `Packages/MuninnCore/Tests/MuninnCoreTests/RecordingShortcutTests.swift`
 - Modify: `Packages/MuninnCore/Tests/MuninnCoreTests/StorageTests.swift` (near lines 731 and 863),
@@ -134,8 +138,10 @@ which this plan reuses.
     decoded with `merged(... default: d.recordHotkey)` like `flagHotkey`; the memberwise init gets
     the parameter `recordHotkey: Hotkey = Hotkey(key: "R", modifiers: ["control", "option", "command"])`
     after `flagHotkey`, so existing callers compile.
-  - `Hotkey.symbols: String`: modifiers in the order ⌃ ⌥ ⇧ ⌘ whatever their stored order, then the
-    key as stored.
+  - `Hotkey.symbols(keyLabel: String? = nil) -> String`: modifiers in the order ⌃ ⌥ ⇧ ⌘ whatever
+    their stored order, then `keyLabel` or, when nil, the key as stored; and
+    `Hotkey.spoken(keyLabel: String? = nil) -> String`: the same order spelled out and joined by
+    hyphens ("Control-Option-Shift-Command-R").
   - `Hotkey.hasSameKeys(as: Hotkey) -> Bool`: keys equal ignoring case, modifier sets equal
     ignoring case and order.
   - `public enum RecordingShortcut: CaseIterable, Sendable { case record, flag }` with
@@ -147,10 +153,11 @@ which this plan reuses.
   - `public enum RecordShortcutAction: Equatable, Sendable { case recordCall, startConversation, nothing }`
     and `RecordingFlow.recordShortcut(in state: RecordingFlowState) -> RecordShortcutAction`.
   - `public enum ShortcutCapture` (decision 4) with
-    `enum Refusal: Equatable, Sendable { case unknownKey, needsControlOrOption, taken(by: RecordingShortcut) }`,
+    `enum Refusal: Equatable, Sendable { case unknownKey, needsTwoModifiers, taken(by: RecordingShortcut) }`,
     `enum Outcome: Equatable, Sendable { case accept(Hotkey), unchanged, refuse(Refusal) }` and
     `static func evaluate(key: String?, modifiers: [String], for shortcut: RecordingShortcut, in settings: Settings) -> Outcome`,
-    checking in this order: no key → `.unknownKey`; neither control nor option → `.needsControlOrOption`;
+    checking in this order: no key → `.unknownKey`; fewer than two of control, option and command
+    → `.needsTwoModifiers`;
     the same keys as the shortcut's stored ones → `.unchanged`; the other shortcut's keys →
     `.taken(by:)`; otherwise `.accept(Hotkey(key: key, modifiers: modifiers))`.
   - `Problems.hotkeyInUse(_ shortcut: RecordingShortcut, keys: String, details:)` and
@@ -166,18 +173,20 @@ which this plan reuses.
   - `hasSameKeys`: `R` + `["control","option","command"]` vs `r` + `["command","Control","option"]`
     → true; `G` vs `R` → false; `["control","command"]` vs `["control","option","command"]` → false.
   - `symbols`: `R` + `["command","control","option"]` → `"⌃⌥⌘R"`; `F5` + `["shift","command"]` →
-    `"⇧⌘F5"`.
+    `"⇧⌘F5"`; `Q` + `["control","option","command"]` with `keyLabel: "A"` → `"⌃⌥⌘A"`. `spoken`:
+    `F5` + `["command","shift","control","option"]` → `"Control-Option-Shift-Command-F5"`.
   - `conflict`: with the defaults, `RecordingShortcut.record.conflict(for: <⌃⌥⌘F>, in: .defaults)`
     → `.flag`; `for: <⌃⌥⌘G>` → nil; `RecordingShortcut.flag.conflict(for: <⌃⌥⌘F>, in: .defaults)`
     → nil (its own keys).
   - `ShortcutCapture.evaluate` with `.defaults`, for `.record` unless named: key nil →
-    `.refuse(.unknownKey)`; `"Q"` + `["command"]` and `"Q"` + `["shift","command"]` →
-    `.refuse(.needsControlOrOption)`; `"F"` + `["command"]` → `.refuse(.needsControlOrOption)`
-    (that refusal comes before the conflict); `"R"` + `["command","control","option"]` →
-    `.unchanged`; `"F"` + `["control","option","command"]` → `.refuse(.taken(by: .flag))`; the same
-    for `.flag` with `"R"` → `.refuse(.taken(by: .record))`; `"G"` + `["control","option","command"]`
-    → `.accept(Hotkey(key: "G", modifiers: ["control","option","command"]))`; `"G"` + `["option"]`
-    → accepted.
+    `.refuse(.unknownKey)`; `"Q"` + `["command"]`, `"Q"` + `["shift","command"]`, `"E"` +
+    `["option"]` and `"A"` + `["control"]` → `.refuse(.needsTwoModifiers)`; `"F"` + `["command"]`
+    → `.refuse(.needsTwoModifiers)` (that refusal comes before the conflict); `"R"` +
+    `["command","control","option"]` → `.unchanged`; `"F"` + `["control","option","command"]` →
+    `.refuse(.taken(by: .flag))`; the same for `.flag` with `"R"` → `.refuse(.taken(by: .record))`;
+    `"G"` + `["control","option","command"]` →
+    `.accept(Hotkey(key: "G", modifiers: ["control","option","command"]))`; `"G"` +
+    `["control","command"]` → accepted.
   - Problems: `hotkeyInUse(.record, keys: "⌃⌥⌘R").title != hotkeyInUse(.flag, keys: "⌃⌥⌘R").title`
     (the notice dedupes by title, so both must be able to show).
   - Storage: `Settings.defaults.recordHotkey == Hotkey(key: "R", modifiers: ["control","option","command"])`;
@@ -266,7 +275,7 @@ which this plan reuses.
 - Modify: `Packages/MuninnPlatform/Tests/MuninnSystemTests/SystemTests.swift`
 
 **Interfaces:**
-- Consumes: `RecordingShortcut`, `RecordingFlow.recordShortcut(in:)`, `Hotkey.symbols`,
+- Consumes: `RecordingShortcut`, `RecordingFlow.recordShortcut(in:)`, `Hotkey.symbols(keyLabel:)`, `Hotkey.spoken(keyLabel:)`,
   `Hotkey.hasSameKeys(as:)`, the new `Problems.hotkey…` signatures.
 - Produces:
   - `AppModel.shortcutProblems: [RecordingShortcut: Problem]` (`@Published`), replacing
@@ -276,12 +285,12 @@ which this plan reuses.
     `model.settings.recordHotkey`, or nil while `model.shortcutProblems[.record]` is set
     (decision 2), for the call prompt and the menu.
   - `HotkeyParser.key(forKeyCode: Int) -> String?`: the inverse of its key table.
-  - `public enum HotkeyLabel` in MuninnSystem (decision 5), with
-    `static func symbols(_ hotkey: Hotkey) -> String` (as `Hotkey.symbols`, but with the key the
-    current keyboard layout types), `static func key(_ hotkey: Hotkey) -> String` (that key
-    alone) and `static func spoken(_ hotkey: Hotkey) -> String`
-    ("Control-Option-Command-R", modifiers in the same order as the symbols). Letter and digit keys
-    go through the current layout (`TISCopyCurrentKeyboardLayoutInputSource`,
+  - `@MainActor public enum HotkeyLabel` in MuninnSystem (decision 5), with
+    `static func key(_ hotkey: Hotkey, layout: TISInputSource? = nil) -> String`: the key the
+    layout types there, the current keyboard layout when `layout` is nil; and
+    `static func symbols(_ hotkey: Hotkey) -> String` and `static func spoken(_ hotkey: Hotkey) -> String`,
+    which are `hotkey.symbols(keyLabel: key(hotkey))` and `hotkey.spoken(keyLabel: key(hotkey))`.
+    Letter and digit keys go through the layout (`TISCopyCurrentKeyboardLayoutInputSource`,
     `kTISPropertyUnicodeKeyLayoutData`, `UCKeyTranslate` with no modifiers, uppercased); function
     keys, and any key the layout gives nothing printable for, keep the stored name. Every place in
     the app that shows or speaks a shortcut uses it, problem titles included.
@@ -290,10 +299,11 @@ which this plan reuses.
   `key(forKeyCode: kVK_ANSI_7) == "7"`, `key(forKeyCode: kVK_F5) == "F5"`,
   `key(forKeyCode: kVK_Return) == nil`; and for each of those three keys,
   `HotkeyParser.carbon(Hotkey(key: key, modifiers: ["command"]))?.keyCode == UInt32(code)`.
-  `HotkeyLabel.symbols(Hotkey(key: "F5", modifiers: ["command","shift"])) == "⇧⌘F5"`;
-  `HotkeyLabel.spoken(Hotkey(key: "F5", modifiers: ["command","control","option"])) == "Control-Option-Command-F5"`;
-  `HotkeyLabel.symbols(<⌃⌥⌘R>)` starts with `"⌃⌥⌘"` and ends in exactly one more character (the
-  letter depends on the machine's layout, so it is checked by hand, check 2).
+  `HotkeyLabel` tests are `@MainActor`: with the French layout (the input source whose
+  `kTISPropertyInputSourceID` is `com.apple.keylayout.French`, from
+  `TISCreateInputSourceList(..., true)`), `key(Hotkey(key: "Q", …), layout: french) == "A"` and
+  `key(Hotkey(key: "F5", …), layout: french) == "F5"`; with the US layout
+  (`com.apple.keylayout.US`), `key(Hotkey(key: "Q", …), layout: us) == "Q"`.
 - [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnPlatform --filter SystemTests` → fails to compile.
 - [ ] **Step 3: Implement.**
   - `RecordingController` keeps `[RecordingShortcut: GlobalHotkey]` and the hot keys it registered
@@ -348,7 +358,8 @@ which this plan reuses.
     listening (decision 6);
   - `.unchanged`: end listening, save nothing;
   - `.refuse`, keeping on listening, with an attention notice under the recorder: `.unknownKey` →
-    "Use a letter, a digit or F1 to F12"; `.needsControlOrOption` → "Add control or option";
+    "Use a letter, a digit or F1 to F12"; `.needsTwoModifiers` → "Use two of control, option and
+    command";
     `.taken(by: other)` → "\(HotkeyLabel.symbols(pressed)) is already the \(other.noun)".
 
   Listening also ends on disappear and when the recorder's window posts
@@ -435,7 +446,7 @@ which this plan reuses.
   comes back as its first 47 characters and "…". For `workLine`: a meeting titled with 60
   characters gives a line holding `MenuText.oneLine(title, limit: 32)` and ending in
   "step 4 of 4" (decision 7).
-- [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnCore --filter MenuTextTests` → fails to compile.
+- [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnCore --filter "MenuTextTests|ProcessingDisplayTests"` → fails to compile.
 - [ ] **Step 3: Implement `oneLine`** and the work line's cut title, then the menu, top to bottom
   (decisions 7 and 13):
   - Status block, each line when it applies, then a divider when any did: while recording, a line
@@ -561,8 +572,8 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
 1. Recording settings: add an app with Add app…, add it again ("Already in the list"), remove one;
    an uninstalled default shows "Not installed". The model pickers show the new names.
 2. Click Record's recorder and press ⌃⌥⌘R: nothing starts; the recorder stops listening and still
-   shows ⌃⌥⌘R. Click it again: ⌃⌥⌘F → "⌃⌥⌘F is already the flag shortcut"; ⌘Q → "Add control or
-   option" and Muninn doesn't quit; ⌃⌥⌘G → saved. Click it, then click into the Meetings window
+   shows ⌃⌥⌘R. Click it again: ⌃⌥⌘F → "⌃⌥⌘F is already the flag shortcut"; ⌘Q → "Use two of
+   control, option and command" and Muninn doesn't quit; ⌃⌥⌘G → saved. Click it, then click into the Meetings window
    and type: listening has ended and nothing was saved. Esc cancels. With an AZERTY layout, the
    key labelled A shows as A. Afterwards ⌃⌥⌘G works from any app.
 3. With ⌃⌥⌘G as Record: idle → a conversation starts; press again while it records → nothing; stop
