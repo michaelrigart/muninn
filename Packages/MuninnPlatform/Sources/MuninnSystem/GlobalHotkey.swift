@@ -9,7 +9,7 @@ public enum HotkeyError: Error, Equatable {
 
 public enum HotkeyParser {
     public static func carbon(_ h: Hotkey) -> (keyCode: UInt32, modifiers: UInt32)? {
-        guard let keyCode = keyCodes[h.key.uppercased()] else { return nil }
+        guard let keyCode = keyCodesByUppercasedName[h.key.uppercased()] else { return nil }
         var modifiers: UInt32 = 0
         for name in h.modifiers {
             guard let flag = modifierFlags[name.lowercased()] else { return nil }
@@ -41,7 +41,15 @@ public enum HotkeyParser {
         "5": kVK_ANSI_5, "6": kVK_ANSI_6, "7": kVK_ANSI_7, "8": kVK_ANSI_8, "9": kVK_ANSI_9,
         "F1": kVK_F1, "F2": kVK_F2, "F3": kVK_F3, "F4": kVK_F4, "F5": kVK_F5, "F6": kVK_F6,
         "F7": kVK_F7, "F8": kVK_F8, "F9": kVK_F9, "F10": kVK_F10, "F11": kVK_F11, "F12": kVK_F12,
+        "Semicolon": kVK_ANSI_Semicolon, "Quote": kVK_ANSI_Quote, "Comma": kVK_ANSI_Comma,
+        "Period": kVK_ANSI_Period, "Slash": kVK_ANSI_Slash, "Backslash": kVK_ANSI_Backslash,
+        "LeftBracket": kVK_ANSI_LeftBracket, "RightBracket": kVK_ANSI_RightBracket,
+        "Minus": kVK_ANSI_Minus, "Equal": kVK_ANSI_Equal, "Grave": kVK_ANSI_Grave,
     ]
+
+    private static let keyCodesByUppercasedName: [String: Int] = Dictionary(
+        uniqueKeysWithValues: keyCodes.map { ($0.key.uppercased(), $0.value) }
+    )
 
     private static let keyNames: [Int: String] = Dictionary(uniqueKeysWithValues: keyCodes.map { ($1, $0) })
 }
@@ -50,12 +58,24 @@ public enum HotkeyParser {
 public enum HotkeyLabel {
     public static func key(_ hotkey: Hotkey, layout: TISInputSource? = nil) -> String {
         let stored = hotkey.key.uppercased()
-        guard stored.count == 1, stored.first?.isLetter == true,
+        guard !isDigitOrFunctionKey(stored),
               let code = HotkeyParser.carbon(Hotkey(key: stored, modifiers: ["command"]))?.keyCode,
               let source = layout ?? TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
               let typed = typed(keyCode: UInt16(code), layout: source)
         else { return stored }
         return typed
+    }
+
+    /// The stored name of the key at `keyCode` when a recorder may take it: a letter, a digit or F1 to F12, or a key
+    /// that types a letter on `layout`. Nil for any other key.
+    public static func recordableKey(forKeyCode keyCode: Int, layout: TISInputSource? = nil) -> String? {
+        guard let stored = HotkeyParser.key(forKeyCode: keyCode) else { return nil }
+        if isDigitOrFunctionKey(stored) || (stored.count == 1 && stored.first?.isLetter == true) { return stored }
+        guard let source = layout ?? TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let typed = typed(keyCode: UInt16(keyCode), layout: source),
+              typed.count == 1, typed.first?.isLetter == true
+        else { return nil }
+        return stored
     }
 
     public static func symbols(_ hotkey: Hotkey) -> String {
@@ -64,6 +84,11 @@ public enum HotkeyLabel {
 
     public static func spoken(_ hotkey: Hotkey) -> String {
         hotkey.spoken(keyLabel: key(hotkey))
+    }
+
+    private static func isDigitOrFunctionKey(_ name: String) -> Bool {
+        if name.count == 1, name.first?.isNumber == true { return true }
+        return name.uppercased().hasPrefix("F") && Int(name.dropFirst()) != nil
     }
 
     private static func typed(keyCode: UInt16, layout: TISInputSource) -> String? {

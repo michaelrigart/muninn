@@ -468,3 +468,27 @@ private func keyboardLayout(_ id: String) -> TISInputSource? {
     let us = try #require(keyboardLayout("com.apple.keylayout.US"))
     #expect(HotkeyLabel.key(Hotkey(key: "Q", modifiers: ["command"]), layout: us) == "Q")
 }
+
+@MainActor @Test func aRecorderTakesALetterOnAPunctuationPositionOfTheLayout() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, layout: french) == "Semicolon")
+    #expect(HotkeyLabel.key(Hotkey(key: "Semicolon", modifiers: ["command"]), layout: french) == "M")
+}
+
+@MainActor @Test func aRecorderRefusesPunctuationOnTheUSLayout() throws {
+    let us = try #require(keyboardLayout("com.apple.keylayout.US"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, layout: us) == nil)
+}
+
+@MainActor @Test(arguments: ["com.apple.keylayout.US", "com.apple.keylayout.French"])
+func aRecorderTakesLettersAndFunctionKeysOnEveryLayout(id: String) throws {
+    let layout = try #require(keyboardLayout(id))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_R, layout: layout) == "R")
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_F5, layout: layout) == "F5")
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_Return, layout: layout) == nil)
+}
+
+@Test func hotkeyParserRegistersAPunctuationPositionByItsStoredName() {
+    #expect(HotkeyParser.carbon(Hotkey(key: "Semicolon", modifiers: ["command"]))?.keyCode == UInt32(kVK_ANSI_Semicolon))
+    #expect(HotkeyParser.key(forKeyCode: kVK_ANSI_Semicolon) == "Semicolon")
+}

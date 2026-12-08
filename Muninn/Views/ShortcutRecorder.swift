@@ -45,7 +45,7 @@ final class ShortcutRecorderSession: ObservableObject {
         if flags.contains(.option) { modifiers.append("option") }
         if flags.contains(.shift) { modifiers.append("shift") }
         if flags.contains(.command) { modifiers.append("command") }
-        let key = HotkeyParser.key(forKeyCode: Int(event.keyCode))
+        let key = HotkeyLabel.recordableKey(forKeyCode: Int(event.keyCode))
         switch ShortcutCapture.evaluate(key: key, modifiers: modifiers, for: shortcut, in: model.editedSettings) {
         case .accept(let hotkey):
             model.updateSettings { $0[keyPath: shortcut.keyPath] = hotkey }
