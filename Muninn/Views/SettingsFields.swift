@@ -332,3 +332,18 @@ struct ClientDomainsEditor: View {
         return problem
     }
 }
+
+/// A sentence of help under a Settings field.
+struct SettingsHelp: View {
+    private let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(Theme.meta)
+            .foregroundStyle(Theme.secondaryText)
+    }
+}

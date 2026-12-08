@@ -12,15 +12,17 @@ struct SettingsView: View {
     private static let sidebarWidth: CGFloat = 190
     private static let heights: ClosedRange<CGFloat> = 420...680
 
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar
-                .navigationSplitViewColumnWidth(Self.sidebarWidth)
+                .navigationSplitViewColumnWidth(min: Self.sidebarWidth, ideal: Self.sidebarWidth, max: Self.sidebarWidth)
                 .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
         }
-        .navigationSplitViewStyle(.balanced)
+        .onChange(of: columnVisibility) { columnVisibility = .all }
         .environment(\.keepFailedFieldEdit, model.keepFailedFieldEdit)
         .frame(width: Self.width, height: min(max(model.settingsTab.idealHeight, Self.heights.lowerBound), Self.heights.upperBound))
     }
@@ -111,9 +113,7 @@ private struct EndpointSection: View {
                 set(\.baseURL, text.trimmingCharacters(in: .whitespacesAndNewlines))
             }
             if urlPrompt != nil, endpoint.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("Set the network Mac's address to use it. Until then it is skipped.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelp("Set the network Mac's address to use it. Until then it is skipped.")
             }
             DebouncedText("Model", value: endpoint.model) { text in
                 set(\.model, text.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -256,9 +256,7 @@ private struct AccountsTab: View {
                 DebouncedText("Your name", value: model.settings.userName, prompt: model.resolvedUserName, flusher: flusher) { text in
                     model.updateSettingsFromField { $0.userName = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 }
-                Text("Your lines in transcripts and recaps carry this name. Empty uses the first name of this Mac's user.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelp("Your lines in transcripts and recaps carry this name. Empty uses the first name of this Mac's user.")
             }
             ForEach(model.settings.accounts, id: \.id) { account in
                 let status = statuses[account.id] ?? .signedOut
@@ -490,9 +488,7 @@ private struct ObsidianTab: View {
                 DebouncedText("Note pattern", value: model.settings.notePattern, validate: SettingsValidation.notePattern) { text in
                     model.updateSettingsFromField { $0.notePattern = text }
                 }
-                Text("Placeholders: {area}, {client}, {date}, {title}. {title} is required.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelp("Placeholders: {area}, {client}, {date}, {title}. {title} is required.")
                 DebouncedText("Inbox folder", value: model.settings.inboxFolder) { text in
                     model.updateSettingsFromField { $0.inboxFolder = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 }
@@ -560,9 +556,7 @@ private struct RecordingTab: View {
             }
             Section("Echo") {
                 Toggle("Echo cancellation (use when on speakers)", isOn: model.settingsBinding(\.recording.voiceProcessing))
-                Text("Removes the call from the microphone track when the call plays on the laptop speakers. It applies from the next recording.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelp("Removes the call from the microphone track when the call plays on the laptop speakers. It applies from the next recording.")
             }
             Section("Models") {
                 LiveModelPicker()
@@ -614,9 +608,7 @@ private struct VocabularyPane: View {
                 ) { text in
                     model.updateSettingsFromField { $0.dictionary = SettingsValidation.lines(text) }
                 }
-                Text("Muninn gives these to the speech model, so names and terms come out right.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelp("Muninn gives these to the speech model, so names and terms come out right.")
             }
         }
         .formStyle(.grouped)
