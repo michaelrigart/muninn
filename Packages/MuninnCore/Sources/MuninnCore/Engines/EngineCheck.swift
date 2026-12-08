@@ -8,6 +8,7 @@ public enum EngineStatus: Equatable, Sendable {
     case checking
     case connected(model: String)
     case noAddress
+    case noModel
     case key(ClaudeKeyState)
     case reachable
     case problem(Problem)
@@ -21,6 +22,7 @@ public enum EngineStatus: Equatable, Sendable {
         case .checking: "Checking…"
         case .connected(let model): "Connected · \(model)"
         case .noAddress: "No address set"
+        case .noModel: "No model set"
         case .key(.saved): "Key saved"
         case .key(.missing): "No key saved"
         case .key(.unreadable): Problems.keychainUnreadable().title
@@ -33,7 +35,7 @@ public enum EngineStatus: Equatable, Sendable {
         switch self {
         case .checking: .neutral
         case .connected, .reachable, .key(.saved): .success
-        case .noAddress, .key(.missing): .attention
+        case .noAddress, .noModel, .key(.missing): .attention
         case .problem, .key(.unreadable): .problem
         }
     }
@@ -73,6 +75,8 @@ public enum EngineCheck {
         guard let url = modelListURL(endpoint) else {
             return engine == .macbook ? .problem(Problems.thisMacAddressInvalid()) : .noAddress
         }
+        let model = endpoint.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty else { return .noModel }
         let context = ProblemContext(stage: .checkingEngine, engine: engine, endpointAPI: endpoint.api, model: endpoint.model)
         do {
             let data = try await LLMTransport.get(

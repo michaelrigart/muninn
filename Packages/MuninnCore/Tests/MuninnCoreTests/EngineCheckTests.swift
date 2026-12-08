@@ -183,6 +183,19 @@ struct EngineCheckTests {
         #expect(EngineCheckStub.requests.isEmpty)
     }
 
+    @Test func anEmptyModelSendsNothing() async {
+        EngineCheckStub.reset([])
+        for model in ["", "  "] {
+            let status = await EngineCheck.check(
+                endpoint(.ollama, "http://127.0.0.1:11434", model: model), engine: .macbook, session: EngineCheckStub.session()
+            )
+            #expect(status == .noModel)
+            #expect(status.line == "No model set")
+            #expect(status.tone == .attention)
+        }
+        #expect(EngineCheckStub.requests.isEmpty)
+    }
+
     // MARK: checkClaude
 
     @Test func claudeAnsweringTheModelListIsReachable() async {
