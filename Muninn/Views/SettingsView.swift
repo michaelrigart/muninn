@@ -8,44 +8,68 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
 
+    private static let width: CGFloat = 720
+    private static let sidebarWidth: CGFloat = 190
+    private static let heights: ClosedRange<CGFloat> = 420...680
+
     var body: some View {
-        VStack(spacing: 0) {
-            if let problem = model.settingsProblem {
-                ProblemCard(
-                    problem: problem,
-                    compact: true,
-                    handlers: model.problemHandlers(tryAgain: model.failedSettings.map { failed in { model.saveSettings(failed) } }),
-                    showInActivity: { model.showInActivity(problem) },
-                    onDismiss: { model.dismissSettingsProblem() }
-                )
-                .padding(.horizontal, Space.m)
-                .padding(.top, Space.s)
-            }
-            tabs
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(Self.sidebarWidth)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            detail
         }
-        .frame(width: 560, height: 520)
+        .navigationSplitViewStyle(.balanced)
+        .environment(\.keepFailedFieldEdit, model.keepFailedFieldEdit)
+        .frame(width: Self.width, height: min(max(model.settingsTab.idealHeight, Self.heights.lowerBound), Self.heights.upperBound))
     }
 
-    private var tabs: some View {
-        TabView(selection: $model.settingsTab) {
-            EnginesTab()
-                .tabItem { Label("Engines", systemImage: "cpu") }
-                .tag(SettingsTab.engines)
-            AccountsTab()
-                .tabItem { Label("Accounts", systemImage: "person.crop.circle") }
-                .tag(SettingsTab.accounts)
-            ObsidianTab()
-                .tabItem { Label("Obsidian", systemImage: "folder") }
-                .tag(SettingsTab.obsidian)
-            RecordingTab()
-                .tabItem { Label("Recording", systemImage: "record.circle") }
-                .tag(SettingsTab.recording)
-            DictionaryTab()
-                .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
-                .tag(SettingsTab.vocabulary)
-            PermissionsTab()
-                .tabItem { Label("Permissions", systemImage: "lock.shield") }
-                .tag(SettingsTab.permissions)
+    private var sidebar: some View {
+        List(selection: Binding<SettingsTab?>(
+            get: { model.settingsTab },
+            set: { if let tab = $0 { model.settingsTab = tab } }
+        )) {
+            ForEach(SettingsTab.allCases, id: \.self) { tab in
+                Label(tab.title, systemImage: tab.symbol).tag(tab)
+            }
+        }
+    }
+
+    private var detail: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text(model.settingsTab.title)
+                    .font(Theme.subject)
+                    .foregroundStyle(Theme.primaryText)
+                    .accessibilityAddTraits(.isHeader)
+                if let problem = model.settingsProblem {
+                    ProblemCard(
+                        problem: problem,
+                        compact: true,
+                        handlers: model.problemHandlers(tryAgain: model.failedSettings.map { failed in { model.saveSettings(failed) } }),
+                        showInActivity: { model.showInActivity(problem) },
+                        onDismiss: { model.dismissSettingsProblem() }
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .background(Theme.contentBackground)
+            pane
+        }
+    }
+
+    @ViewBuilder
+    private var pane: some View {
+        switch model.settingsTab {
+        case .engines: EnginesTab()
+        case .accounts: AccountsTab()
+        case .obsidian: ObsidianTab()
+        case .recording: RecordingTab()
+        case .vocabulary: VocabularyPane()
+        case .permissions: PermissionsTab()
         }
     }
 }
@@ -167,7 +191,7 @@ private struct ClaudeSection: View {
 }
 
 /// A problem a Settings pane shows under its fields, with what runs the action again.
-private struct SettingsIssue {
+struct SettingsIssue {
     let problem: Problem
     var retry: (() -> Void)?
 
@@ -185,7 +209,7 @@ private struct SettingsIssue {
     }
 }
 
-private struct SettingsIssueCard: View {
+struct SettingsIssueCard: View {
     @EnvironmentObject private var model: AppModel
     let issue: SettingsIssue
     let dismiss: () -> Void
@@ -461,7 +485,7 @@ private struct ObsidianTab: View {
                     DebouncedText("Vault path", value: model.settings.vaultPath, prompt: "Choose your Obsidian vault folder") { text in
                         model.updateSettingsFromField { $0.vaultPath = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
-                    Button("Choose...", action: chooseVault)
+                    Button("Choose…", action: chooseVault)
                 }
                 DebouncedText("Note pattern", value: model.settings.notePattern, validate: SettingsValidation.notePattern) { text in
                     model.updateSettingsFromField { $0.notePattern = text }
@@ -575,14 +599,14 @@ private struct ModelPicker: View {
     }
 }
 
-// MARK: - Dictionary
+// MARK: - Vocabulary
 
-private struct DictionaryTab: View {
+private struct VocabularyPane: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         Form {
-            Section("Personal dictionary") {
+            Section {
                 DebouncedText(
                     "Names and terms, one per line",
                     value: model.settings.dictionary.joined(separator: "\n"),
@@ -590,6 +614,9 @@ private struct DictionaryTab: View {
                 ) { text in
                     model.updateSettingsFromField { $0.dictionary = SettingsValidation.lines(text) }
                 }
+                Text("Muninn gives these to the speech model, so names and terms come out right.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

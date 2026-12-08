@@ -291,6 +291,7 @@ struct ClientDomainsEditor: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove this domain")
                         .help("Remove this domain")
                     }
                     if let message = issue(for: row) {

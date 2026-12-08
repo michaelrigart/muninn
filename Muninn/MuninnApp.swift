@@ -124,5 +124,6 @@ struct MuninnApp: App {
             SettingsView()
                 .environmentObject(model)
         }
+        .windowResizability(.contentSize)
     }
 }
