@@ -3,7 +3,7 @@
 > **For agentic workers:** run with the `plan-run` skill (subagent-driven). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** In progress — PR #12 (predicted)
+**Status:** Implemented — PR #12 (predicted)
 **Goal:** The Record shortcut, the Recording and Permissions panes, the menu bar menu, the call
 prompt and the recording pill, as the spec describes them.
 **Architecture:** The rules live in MuninnCore and are unit tested: what the Record shortcut does in

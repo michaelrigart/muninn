@@ -7,7 +7,19 @@ whether it is compatible with the one before. Each section says what changed.
 
 ## [Unreleased]
 
+### Added
+
+- A Record shortcut, Control-Option-Command-R by default, records the call Muninn offers or
+  starts a conversation.
+
 ### Changed
+
+- Choose the apps Muninn watches from a list, and set shortcuts by typing them.
+- The model pickers say which model is fast and which is most accurate.
+- Permissions shows all four permissions, each with a button to its pane in System Settings.
+- The menu bar menu leads with what Muninn is doing and lists recent meetings with their status.
+- The call prompt sits under the menu bar icon and shows the calling app's icon.
+- The recording pill can pause, shows its warnings as text and remembers where you put it.
 
 - A recording stopped while it was still starting is kept and transcribed when it already holds
   audio, instead of being deleted.
