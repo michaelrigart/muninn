@@ -25,6 +25,14 @@ public enum SpeechModelID: String, CaseIterable, Sendable {
         }
     }
 
+    public var pickerName: String {
+        switch self {
+        case .parakeetV3: "Parakeet v3 — fast"
+        case .parakeetUltra: "Parakeet Ultra"
+        case .whisperLargeV3Turbo: "Whisper large v3 turbo — most accurate"
+        }
+    }
+
     var parakeetVersion: AsrModelVersion? {
         switch self {
         case .parakeetV3: .v3

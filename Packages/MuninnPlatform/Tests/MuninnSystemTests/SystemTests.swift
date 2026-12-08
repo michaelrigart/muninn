@@ -22,26 +22,6 @@ import MuninnCore
     #expect(parsed.modifiers == UInt32(shiftKey | cmdKey))
 }
 
-@Test func hotkeyTextParsesModifiersAndKey() throws {
-    let hotkey = try #require(HotkeyText.parse("ctrl + Alt+cmd+f"))
-    #expect(hotkey == Hotkey(key: "F", modifiers: ["control", "option", "command"]))
-    #expect(HotkeyText.parse("shift+command+F5") == Hotkey(key: "F5", modifiers: ["shift", "command"]))
-}
-
-@Test func hotkeyTextRejectsMalformedInput() {
-    #expect(HotkeyText.parse("") == nil)
-    #expect(HotkeyText.parse("F") == nil)
-    #expect(HotkeyText.parse("command+") == nil)
-    #expect(HotkeyText.parse("hyper+F") == nil)
-    #expect(HotkeyText.parse("F+command") == nil)
-}
-
-@Test func hotkeyTextFormatRoundTripsDefault() throws {
-    let hotkey = Hotkey(key: "F", modifiers: ["control", "option", "command"])
-    #expect(HotkeyText.format(hotkey) == "control+option+command+F")
-    #expect(HotkeyText.parse(HotkeyText.format(hotkey)) == hotkey)
-}
-
 @Test func memoryPressureMapsRawValues() {
     #expect(SystemMemoryPressure.level(fromRaw: 1) == .normal)
     #expect(SystemMemoryPressure.level(fromRaw: 2) == .warning)

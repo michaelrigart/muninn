@@ -90,31 +90,6 @@ private extension Unicode.GeneralCategory {
     var isControlOrFormat: Bool { self == .control || self == .format || self == .unassigned }
 }
 
-public enum HotkeyText {
-    private static let aliases = [
-        "ctrl": "control", "control": "control",
-        "opt": "option", "alt": "option", "option": "option",
-        "cmd": "command", "command": "command",
-        "shift": "shift",
-    ]
-
-    public static func format(_ hotkey: Hotkey) -> String {
-        (hotkey.modifiers + [hotkey.key]).joined(separator: "+")
-    }
-
-    public static func parse(_ text: String) -> Hotkey? {
-        let parts = text.split(separator: "+", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        guard parts.count >= 2, let key = parts.last, !key.isEmpty else { return nil }
-        var modifiers: [String] = []
-        for part in parts.dropLast() {
-            guard let name = aliases[part.lowercased()] else { return nil }
-            if !modifiers.contains(name) { modifiers.append(name) }
-        }
-        return Hotkey(key: key.uppercased(), modifiers: modifiers)
-    }
-}
-
 @MainActor
 public final class GlobalHotkey {
     private static let signature: OSType = 0x4D4E4E48 // 'MNNH'

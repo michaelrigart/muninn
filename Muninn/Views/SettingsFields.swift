@@ -17,13 +17,6 @@ enum SettingsValidation {
         text.contains("{title}") ? nil : "The pattern must contain {title}"
     }
 
-    static func hotkey(_ text: String) -> String? {
-        guard let hotkey = HotkeyText.parse(text), HotkeyParser.carbon(hotkey) != nil else {
-            return "Use a key with control, option or command, for example control+option+command+F"
-        }
-        return nil
-    }
-
     static func lines(_ text: String) -> [String] {
         text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
