@@ -53,7 +53,10 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
    one-line notice under it; the window card shows the problem with Try again (saves the held edits)
    and Show in Activity. Leaving and reopening a pane changes nothing: the edit lives in the model.
    Toggles, pickers and the default-engine radio snap back on failure; the window card's Try again
-   retries that change together with the held edits.
+   retries that change together with the held edits, unless a field's save failed after it (then
+   the older control change is dropped, so it can't overwrite the newer field edit; the control
+   already shows the stored value). The window card's Dismiss discards every held edit and the
+   failed control change, as Dismiss dropped the failed change on main.
 3. **Check timing.** This Mac and the Network Mac are checked when the Engines pane appears, when
    their endpoint settings change, and on Test; timeout 5 s. Each engine has a generation counter,
    and a result for an older generation is dropped.
@@ -187,6 +190,12 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
 
 **Depends on:** Task 1 (`ClaudeKeyState`).
 
+> Superseded in part: the field-level save below (`failedFieldSettings`, `keepFailedFieldEdit`,
+> `commit: (String) -> Problem?`, the field's own problem card) was replaced by decision 2 as revised
+> on 2026-12-08: `HeldSettingsEdits` in MuninnCore, `AppModel.updateSettingsFromField(_ id:_:)`,
+> `editedSettings` and `retrySettings()`, fields keyed by a stable id. `SettingsTab` and `claudeKey`
+> stand as written.
+
 **Files:**
 - Modify: `Muninn/AppModel.swift` (`SettingsTab`, `claudeKey`, `refreshClaudeKey`, `saveSettings`)
 - Modify: `Muninn/AppModel+Settings.swift`
@@ -238,6 +247,9 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
 ### Task 3: Settings shell, Vocabulary and Obsidian
 
 **Depends on:** Task 2 (`SettingsTab` metadata, `keepFailedFieldEdit`).
+
+> Superseded in part: the shell no longer sets a `keepFailedFieldEdit` environment value; see
+> decision 2 as revised.
 
 **Files:**
 - Modify: `Muninn/Views/SettingsView.swift` (`SettingsView`, `DictionaryTab` → `VocabularyPane`,
