@@ -16,7 +16,7 @@ themselves from the MuninnCore rules.
 (Recording, Permissions, failed saves), "Menu bar menu", "Call prompt", "Recording pill",
 "Amendment for pull request 3" (items 4, 6 and 7), "Increments (pull request 3)" item 2, and
 acceptance 7, 8 and 9 (the Record shortcut and the call prompt's Return).
-**Stacks on:** increment 1, `feat/ux-pass-part-3` (PR #11). Its plan,
+**Builds on:** increment 1, PR #11 (merged). Its plan,
 `2026-12-08-muninn-ux-settings-window.md`, holds the Settings shell and decision 2 (failed saves),
 which this plan reuses.
 
@@ -290,9 +290,10 @@ which this plan reuses.
     layout types there, the current keyboard layout when `layout` is nil; and
     `static func symbols(_ hotkey: Hotkey) -> String` and `static func spoken(_ hotkey: Hotkey) -> String`,
     which are `hotkey.symbols(keyLabel: key(hotkey))` and `hotkey.spoken(keyLabel: key(hotkey))`.
-    Letter and digit keys go through the layout (`TISCopyCurrentKeyboardLayoutInputSource`,
-    `kTISPropertyUnicodeKeyLayoutData`, `UCKeyTranslate` with no modifiers, uppercased); function
-    keys, and any key the layout gives nothing printable for, keep the stored name. Every place in
+    Letter keys go through the layout (`TISCopyCurrentKeyboardLayoutInputSource`,
+    `kTISPropertyUnicodeKeyLayoutData`, `UCKeyTranslate` with no modifiers, uppercased); digit and
+    function keys, and any key the layout gives nothing printable for, keep the stored name (on
+    AZERTY the 7 key types È, but people name it 7). Every place in
     the app that shows or speaks a shortcut uses it, problem titles included.
 
 - [ ] **Step 1: Write the failing tests** in `SystemTests.swift`: `key(forKeyCode: kVK_ANSI_R) == "R"`,
@@ -302,7 +303,8 @@ which this plan reuses.
   `HotkeyLabel` tests are `@MainActor`: with the French layout (the input source whose
   `kTISPropertyInputSourceID` is `com.apple.keylayout.French`, from
   `TISCreateInputSourceList(..., true)`), `key(Hotkey(key: "Q", …), layout: french) == "A"` and
-  `key(Hotkey(key: "F5", …), layout: french) == "F5"`; with the US layout
+  `key(Hotkey(key: "F5", …), layout: french) == "F5"` and
+  `key(Hotkey(key: "7", …), layout: french) == "7"`; with the US layout
   (`com.apple.keylayout.US`), `key(Hotkey(key: "Q", …), layout: us) == "Q"`.
 - [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnPlatform --filter SystemTests` → fails to compile.
 - [ ] **Step 3: Implement.**
@@ -560,8 +562,8 @@ which this plan reuses.
   `rg -n '[🚩⚠]' Muninn` finds nothing; every role-coloured text sits on `Theme.contentBackground`;
   `swift test --package-path Packages/MuninnCore --filter PaletteTests` passes.
 - [ ] **Step 4: Status lines.** This plan: `Implemented — PR #12 (predicted)`. The spec stays
-  `In progress` (increment 3 sets Implemented); its Status line names this increment as
-  "the second as PR #12 (predicted)".
+  `In progress` (increment 3 sets Implemented); its Status line reads "the first as PR #11
+  (merged), the second as PR #12 (predicted)".
 - [ ] **Step 5: Commit.** `Document the recording surfaces and record them in the changelog`
 
 ## Check by hand (for the PR; the owner runs these, acceptance 8)
