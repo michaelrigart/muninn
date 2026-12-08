@@ -60,8 +60,40 @@ enum SidebarFilter {
     case all, needsAttention
 }
 
-enum SettingsTab: Hashable {
-    case engines, accounts, obsidian, recording, dictionary, permissions
+enum SettingsTab: Hashable, CaseIterable {
+    case engines, accounts, obsidian, recording, vocabulary, permissions
+
+    var title: String {
+        switch self {
+        case .engines: "Engines"
+        case .accounts: "Accounts"
+        case .obsidian: "Obsidian"
+        case .recording: "Recording"
+        case .vocabulary: "Vocabulary"
+        case .permissions: "Permissions"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .engines: "cpu"
+        case .accounts: "person.crop.circle"
+        case .obsidian: "folder"
+        case .recording: "record.circle"
+        case .vocabulary: "character.book.closed"
+        case .permissions: "lock.shield"
+        }
+    }
+
+    /// The window's content height for this pane.
+    var idealHeight: CGFloat {
+        switch self {
+        case .engines: 640
+        case .accounts, .recording: 600
+        case .obsidian: 560
+        case .vocabulary, .permissions: 420
+        }
+    }
 }
 
 @MainActor
@@ -104,12 +136,15 @@ final class AppModel: ObservableObject {
     /// Why the settings couldn't be saved, and the settings that failed, so the card can save them again.
     @Published var settingsProblem: Problem?
     @Published private(set) var failedSettings: MuninnCore.Settings?
+    /// The settings a text field failed to save, until that field hands them to the card or a save succeeds.
+    private var failedFieldSettings: MuninnCore.Settings?
     /// What the pipeline is running and what waits for its turn.
     @Published private(set) var pipelineSnapshot = PipelineSnapshot.idle
     /// The speech models being downloaded or loaded.
     @Published private(set) var speechModels: [SpeechModelPreparation] = []
-    /// Whether a Claude API key is stored; a Keychain read that fails counts as absent.
-    @Published private(set) var claudeKeyPresent = false
+    /// Whether a Claude API key is stored, or whether the Keychain couldn't be read to tell.
+    @Published private(set) var claudeKey = ClaudeKeyState.missing
+    var claudeKeyPresent: Bool { claudeKey == .saved }
     @Published var sidebarFilter = SidebarFilter.all
     @Published var settingsTab = SettingsTab.engines
     /// Bumped by every reload, so views that read a meeting's files or texts read them again.
@@ -270,20 +305,20 @@ final class AppModel: ObservableObject {
     }
 
     /// Checks the Claude key's presence in the Keychain again; called when it may have changed. The check runs off the
-    /// main actor and reads no key data, so a Keychain access prompt can't freeze the interface. An error counts as absent.
+    /// main actor and reads no key data, so a Keychain access prompt can't freeze the interface. An error is `.unreadable`.
     func refreshClaudeKey() {
         let secrets = self.secrets
         Task { [weak self] in
-            let present = await Task.detached {
+            let state = await Task.detached { () -> ClaudeKeyState in
                 do {
-                    return try secrets.contains(LiveEnvironmentProbe.claudeKeyName)
+                    return try secrets.contains(LiveEnvironmentProbe.claudeKeyName) ? .saved : .missing
                 } catch {
                     logger.error("Checking for the Claude key failed: \(String(describing: error), privacy: .public)")
-                    return false
+                    return .unreadable
                 }
             }.value
-            guard let self, claudeKeyPresent != present else { return }
-            claudeKeyPresent = present
+            guard let self, claudeKey != state else { return }
+            claudeKey = state
         }
     }
 
@@ -491,22 +526,48 @@ final class AppModel: ObservableObject {
         SummaryRequestBuilder.resolvedUserName(settings.userName, systemFullName: NSFullUserName())
     }
 
+    /// Saves the settings; a failure shows as the window's card.
     func saveSettings(_ s: MuninnCore.Settings) {
+        guard let problem = persist(s) else { return }
+        settingsProblem = problem
+        failedSettings = s
+    }
+
+    /// Saves the settings a text field edited. A failure is the field's to show: it is recorded in Activity and returned, and
+    /// the window's card is left alone until `keepFailedFieldEdit` hands the edit over.
+    func updateSettingsFromField(_ change: (inout MuninnCore.Settings) -> Void) -> Problem? {
+        var updated = settings
+        change(&updated)
+        let problem = persist(updated)
+        failedFieldSettings = problem == nil ? nil : updated
+        return problem
+    }
+
+    /// Hands a field's failed edit to the window's card, whose Try again saves it. Called when the field leaves the screen.
+    func keepFailedFieldEdit(_ problem: Problem) {
+        guard let failed = failedFieldSettings else { return }
+        failedFieldSettings = nil
+        settingsProblem = problem
+        failedSettings = failed
+    }
+
+    /// Writes the settings and adopts them; a successful save clears the window's card. Returns the problem when it fails,
+    /// after recording it in Activity. A cancelled save is silent and returns nil, as it always was.
+    private func persist(_ s: MuninnCore.Settings) -> Problem? {
         do {
             try settingsStore.save(s)
         } catch {
             logger.error("Saving settings failed: \(String(describing: error), privacy: .public)")
-            guard !ActivityCenter.isCancellation(error) else { return }
+            guard !ActivityCenter.isCancellation(error) else { return nil }
             let problem = ProblemTranslator.problem(for: error, in: ProblemContext(stage: .savingSettings, subject: "the settings"))
             activity.record(problem, area: .app)
-            settingsProblem = problem
-            failedSettings = s
-            return
+            return problem
         }
         settingsProblem = nil
         failedSettings = nil
         settingsBox.value = s
         settings = s
+        return nil
     }
 
     func dismissSettingsProblem() {

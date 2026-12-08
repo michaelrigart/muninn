@@ -82,8 +82,34 @@ final class FieldFlusher {
     }
 }
 
+private struct KeepFailedFieldEditKey: EnvironmentKey {
+    static var defaultValue: ((Problem) -> Void)? { nil }
+}
+
+extension EnvironmentValues {
+    /// Where a field hands the window a save that failed, when it leaves the screen with the edit still unsaved.
+    var keepFailedFieldEdit: ((Problem) -> Void)? {
+        get { self[KeepFailedFieldEditKey.self] }
+        set { self[KeepFailedFieldEditKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Outlines an input while its last save has failed.
+    fileprivate func failedSaveOutline(_ failed: Bool) -> some View {
+        overlay {
+            if failed {
+                RoundedRectangle(cornerRadius: Radius.chip)
+                    .stroke(Theme.attentionFill, lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
 /// A text field that validates and saves after a pause in typing, on submit, and when it loses focus.
 /// It writes only text the user changed, and adopts the stored value whenever it holds no unsaved edit.
+/// When the save fails it keeps the text, shows the problem under itself and is outlined until a save succeeds.
 struct DebouncedText: View {
     let title: String
     let value: String
@@ -91,15 +117,17 @@ struct DebouncedText: View {
     var multiline = false
     var validate: (String) -> String? = { _ in nil }
     var flusher: FieldFlusher?
-    let commit: (String) -> Void
+    let commit: (String) -> Problem?
 
     @State private var text: String
     @State private var synced: String
     @State private var error: String?
+    @State private var failure: Problem?
     @State private var ownCommit = false
     @State private var registration = UUID()
     @State private var debouncer = Debouncer()
     @FocusState private var focused: Bool
+    @Environment(\.keepFailedFieldEdit) private var keepFailedFieldEdit
 
     init(
         _ title: String,
@@ -108,7 +136,7 @@ struct DebouncedText: View {
         multiline: Bool = false,
         validate: @escaping (String) -> String? = { _ in nil },
         flusher: FieldFlusher? = nil,
-        commit: @escaping (String) -> Void
+        commit: @escaping (String) -> Problem?
     ) {
         self.title = title
         self.value = value
@@ -133,13 +161,18 @@ struct DebouncedText: View {
                     .frame(minHeight: 120)
                     .focused($focused)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
+                    .failedSaveOutline(failure != nil)
             } else {
                 TextField(title, text: $text, prompt: prompt.map { Text($0) })
                     .focused($focused)
-                    .onSubmit(apply)
+                    .onSubmit { apply() }
+                    .failedSaveOutline(failure != nil)
             }
             if let error {
                 ProblemCard(problem: .notice(error), role: .attention, compact: true, handlers: ProblemHandlers())
+            }
+            if let failure {
+                ProblemCard(problem: failure, compact: true, handlers: ProblemHandlers(tryAgain: { apply() }))
             }
         }
         .onChange(of: text) {
@@ -161,7 +194,7 @@ struct DebouncedText: View {
         .onAppear { flusher?.register(registration) { apply() } }
         .onDisappear {
             flusher?.unregister(registration)
-            apply()
+            if let problem = apply() { keepFailedFieldEdit?(problem) }
         }
     }
 
@@ -171,28 +204,41 @@ struct DebouncedText: View {
         synced = incoming
         text = incoming
         error = nil
+        failure = nil
     }
 
-    private func apply() {
+    /// Saves an unsaved edit that passes validation. Returns the problem when the save fails; the text stays and
+    /// still counts as unsaved.
+    @discardableResult
+    private func apply() -> Problem? {
         debouncer.cancel()
         guard dirty else {
             error = nil
-            return
+            failure = nil
+            return nil
         }
+        failure = nil
         if let message = validate(text) {
             error = message
-            return
+            return nil
         }
         error = nil
+        let previous = synced
         synced = text
         ownCommit = true
-        commit(text)
+        if let problem = commit(text) {
+            synced = previous
+            ownCommit = false
+            failure = problem
+            return problem
+        }
+        return nil
     }
 }
 
 struct ClientDomainsEditor: View {
     let value: [String: String]
-    let commit: ([String: String]) -> Void
+    let commit: ([String: String]) -> Problem?
 
     private struct Row: Identifiable, Equatable {
         let id = UUID()
@@ -207,14 +253,32 @@ struct ClientDomainsEditor: View {
 
     @State private var rows: [Row]
     @State private var debouncer = Debouncer()
+    @State private var failure: Problem?
+    @Environment(\.keepFailedFieldEdit) private var keepFailedFieldEdit
 
-    init(value: [String: String], commit: @escaping ([String: String]) -> Void) {
+    init(value: [String: String], commit: @escaping ([String: String]) -> Problem?) {
         self.value = value
         self.commit = commit
         _rows = State(initialValue: value.sorted { $0.key < $1.key }.map { Row(domain: $0.key, client: $0.value) })
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            rowEditors
+                .failedSaveOutline(failure != nil)
+            if let failure {
+                ProblemCard(problem: failure, compact: true, handlers: ProblemHandlers(tryAgain: { save() }))
+            }
+        }
+        .onChange(of: rows) {
+            debouncer.schedule { save() }
+        }
+        .onDisappear {
+            if let problem = save() { keepFailedFieldEdit?(problem) }
+        }
+    }
+
+    private var rowEditors: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach($rows) { $row in
                 VStack(alignment: .leading, spacing: 2) {
@@ -238,10 +302,6 @@ struct ClientDomainsEditor: View {
                 rows.append(Row(domain: "", client: ""))
             }
         }
-        .onChange(of: rows) {
-            debouncer.schedule { save() }
-        }
-        .onDisappear(perform: save)
     }
 
     private func issue(for row: Row) -> String? {
@@ -254,12 +314,20 @@ struct ClientDomainsEditor: View {
         return nil
     }
 
-    private func save() {
+    /// Saves the complete rows when they differ from the stored domains. Returns the problem when the save fails; the
+    /// rows stay as typed.
+    @discardableResult
+    private func save() -> Problem? {
         debouncer.cancel()
         var result: [String: String] = [:]
         for row in rows where row.isComplete {
             result[row.normalisedDomain] = row.trimmedClient
         }
-        if result != value { commit(result) }
+        guard result != value, let problem = commit(result) else {
+            failure = nil
+            return nil
+        }
+        failure = problem
+        return problem
     }
 }

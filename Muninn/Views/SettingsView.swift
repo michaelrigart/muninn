@@ -42,7 +42,7 @@ struct SettingsView: View {
                 .tag(SettingsTab.recording)
             DictionaryTab()
                 .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
-                .tag(SettingsTab.dictionary)
+                .tag(SettingsTab.vocabulary)
             PermissionsTab()
                 .tabItem { Label("Permissions", systemImage: "lock.shield") }
                 .tag(SettingsTab.permissions)
@@ -100,8 +100,8 @@ private struct EndpointSection: View {
         }
     }
 
-    private func set(_ field: WritableKeyPath<EngineEndpoint, String>, _ value: String) {
-        model.updateSettings { $0[keyPath: keyPath][keyPath: field] = value }
+    private func set(_ field: WritableKeyPath<EngineEndpoint, String>, _ value: String) -> Problem? {
+        model.updateSettingsFromField { $0[keyPath: keyPath][keyPath: field] = value }
     }
 }
 
@@ -116,7 +116,7 @@ private struct ClaudeSection: View {
         let effort = model.settings.claudeEffort
         Section("Claude") {
             DebouncedText("Model", value: model.settings.claudeModel) { text in
-                model.updateSettings { $0.claudeModel = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                model.updateSettingsFromField { $0.claudeModel = text.trimmingCharacters(in: .whitespacesAndNewlines) }
             }
             Picker("Effort", selection: model.settingsBinding(\.claudeEffort)) {
                 ForEach(Self.efforts.contains(effort) ? Self.efforts : Self.efforts + [effort], id: \.self) { Text($0) }
@@ -230,7 +230,7 @@ private struct AccountsTab: View {
         Form {
             Section("You") {
                 DebouncedText("Your name", value: model.settings.userName, prompt: model.resolvedUserName, flusher: flusher) { text in
-                    model.updateSettings { $0.userName = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    model.updateSettingsFromField { $0.userName = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 }
                 Text("Your lines in transcripts and recaps carry this name. Empty uses the first name of this Mac's user.")
                     .font(.caption)
@@ -241,24 +241,24 @@ private struct AccountsTab: View {
                 Section(account.displayName) {
                     DebouncedText("Name", value: account.displayName, flusher: flusher) { text in
                         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !name.isEmpty else { return }
-                        update(account.id) { $0.displayName = name }
+                        guard !name.isEmpty else { return nil }
+                        return updateFromField(account.id) { $0.displayName = name }
                     }
                     DebouncedText("Client ID", value: account.clientID, flusher: flusher) { text in
-                        update(account.id) { $0.clientID = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        updateFromField(account.id) { $0.clientID = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                     DebouncedText("Tenant", value: account.tenant, flusher: flusher) { text in
-                        update(account.id) { $0.tenant = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        updateFromField(account.id) { $0.tenant = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                     DebouncedText("Vault area", value: account.vaultArea, flusher: flusher) { text in
-                        update(account.id) { $0.vaultArea = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        updateFromField(account.id) { $0.vaultArea = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                     DebouncedText(
                         "Your addresses (comma separated)",
                         value: account.selfAddresses.joined(separator: ", "),
                         flusher: flusher
                     ) { text in
-                        update(account.id) { $0.selfAddresses = SettingsValidation.commaList(text) }
+                        updateFromField(account.id) { $0.selfAddresses = SettingsValidation.commaList(text) }
                     }
                     if case .unreadable(let problem) = status {
                         ProblemCard(
@@ -378,11 +378,22 @@ private struct AccountsTab: View {
         return name.isEmpty ? nil : name
     }
 
-    private func update(_ id: String, _ change: (inout AccountSettings) -> Void) {
-        model.updateSettings { settings in
+    /// A change to one account's settings, for `updateSettings` or `updateSettingsFromField`.
+    private func accountEdit(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) -> (inout MuninnCore.Settings) -> Void {
+        { settings in
             guard let index = settings.accounts.firstIndex(where: { $0.id == id }) else { return }
             change(&settings.accounts[index])
         }
+    }
+
+    /// A save by something other than a field: a failure shows as the window's card.
+    private func update(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) {
+        model.updateSettings(accountEdit(id, change))
+    }
+
+    /// A save by a text field: a failure shows under the field.
+    private func updateFromField(_ id: String, _ change: @escaping (inout AccountSettings) -> Void) -> Problem? {
+        model.updateSettingsFromField(accountEdit(id, change))
     }
 
     private func signInHandlers(_ id: String) -> ProblemHandlers {
@@ -448,18 +459,18 @@ private struct ObsidianTab: View {
             Section("Vault") {
                 HStack {
                     DebouncedText("Vault path", value: model.settings.vaultPath, prompt: "Choose your Obsidian vault folder") { text in
-                        model.updateSettings { $0.vaultPath = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        model.updateSettingsFromField { $0.vaultPath = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                     Button("Choose...", action: chooseVault)
                 }
                 DebouncedText("Note pattern", value: model.settings.notePattern, validate: SettingsValidation.notePattern) { text in
-                    model.updateSettings { $0.notePattern = text }
+                    model.updateSettingsFromField { $0.notePattern = text }
                 }
                 Text("Placeholders: {area}, {client}, {date}, {title}. {title} is required.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 DebouncedText("Inbox folder", value: model.settings.inboxFolder) { text in
-                    model.updateSettings { $0.inboxFolder = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    model.updateSettingsFromField { $0.inboxFolder = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 }
             }
             Section("Filing") {
@@ -469,7 +480,7 @@ private struct ObsidianTab: View {
             }
             Section("Client domains") {
                 ClientDomainsEditor(value: model.settings.clientDomains) { domains in
-                    model.updateSettings { $0.clientDomains = domains }
+                    model.updateSettingsFromField { $0.clientDomains = domains }
                 }
             }
         }
@@ -501,7 +512,7 @@ private struct RecordingTab: View {
                     value: model.settings.watchList.joined(separator: "\n"),
                     multiline: true
                 ) { text in
-                    model.updateSettings { $0.watchList = SettingsValidation.lines(text) }
+                    model.updateSettingsFromField { $0.watchList = SettingsValidation.lines(text) }
                 }
             }
             Section("Flag") {
@@ -510,8 +521,8 @@ private struct RecordingTab: View {
                     value: HotkeyText.format(model.settings.flagHotkey),
                     validate: SettingsValidation.hotkey
                 ) { text in
-                    guard let hotkey = HotkeyText.parse(text) else { return }
-                    model.updateSettings { $0.flagHotkey = hotkey }
+                    guard let hotkey = HotkeyText.parse(text) else { return nil }
+                    return model.updateSettingsFromField { $0.flagHotkey = hotkey }
                 }
                 if let hotkeyError = model.hotkeyError {
                     ProblemCard(
@@ -577,7 +588,7 @@ private struct DictionaryTab: View {
                     value: model.settings.dictionary.joined(separator: "\n"),
                     multiline: true
                 ) { text in
-                    model.updateSettings { $0.dictionary = SettingsValidation.lines(text) }
+                    model.updateSettingsFromField { $0.dictionary = SettingsValidation.lines(text) }
                 }
             }
         }
