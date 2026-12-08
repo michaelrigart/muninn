@@ -106,8 +106,9 @@ sections below point to them.
      reachable", or "Claude didn't accept the API key" and the other translated problems.
 
    The status is one line on the card, not a problem card: those problems' explanations speak of
-   a meeting's recap. The card offers only Test and its own fields, no "Show in Activity", and the
+   a meeting's recap. The status line has no action besides Test and no "Show in Activity", and the
    pane's checks write nothing to the Activity log: they show a state, they don't report an event.
+   A failed key save or removal still shows its problem card and is recorded, as today.
 4. **The Record shortcut by recording state.**
    - a call offered (the call prompt asking): records that call;
    - idle, whether or not a watched app is in a call: starts a conversation, as "Record a
@@ -449,10 +450,11 @@ each pane sized to its content.
 ### Menu bar menu
 
 A status block first (recording with elapsed time, or the current processing work with its step,
-or "1 meeting needs attention"); then "Record call in <app>" for each watched call in progress and
-Record a conversation (with its shortcut; amendment 4), Show live
-transcript (only while recording); Recent (five meetings with time and status dot); Open
-Meetings ⌘O, Activity, Settings… ⌘,, Quit Muninn ⌘Q. Notices longer than one line open the
+or "1 meeting needs attention"); then the record items, by recording state as today (amendment 4):
+when idle, "Record call in <app>" for each watched call in progress and Record a conversation with
+the shortcut; while a call is offered, "Record call in <app>" with the shortcut; otherwise none.
+Then Show live transcript (only while recording); Recent (five meetings with time and status
+dot); Open Meetings ⌘O, Activity, Settings… ⌘,, Quit Muninn ⌘Q. Notices longer than one line open the
 Activity window instead of widening the menu.
 
 ### Call prompt
