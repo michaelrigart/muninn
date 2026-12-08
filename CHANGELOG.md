@@ -20,7 +20,6 @@ whether it is compatible with the one before. Each section says what changed.
 - The menu bar menu leads with what Muninn is doing and lists recent meetings with their status.
 - The call prompt sits under the menu bar icon and shows the calling app's icon.
 - The recording pill can pause, shows its warnings as text and remembers where you put it.
-
 - A recording stopped while it was still starting is kept and transcribed when it already holds
   audio, instead of being deleted.
 - Settings is a sidebar window, and its Dictionary pane is now called Vocabulary.
