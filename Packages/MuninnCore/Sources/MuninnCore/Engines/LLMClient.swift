@@ -21,11 +21,22 @@ enum LLMTransport {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONEncoder().encode(body)
+        return try await send(request, headers: headers, provider: provider, session: session)
+    }
+
+    static func get(_ url: URL, headers: [String: String], provider: Provider, timeout: TimeInterval, session: URLSession) async throws -> Data {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = "GET"
+        return try await send(request, headers: headers, provider: provider, session: session)
+    }
+
+    private static func send(_ request: URLRequest, headers: [String: String], provider: Provider, session: URLSession) async throws -> Data {
+        var request = request
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }
-        request.httpBody = try JSONEncoder().encode(body)
-        let facts = RequestFacts(method: "POST", url: url)
+        let facts = RequestFacts(method: request.httpMethod ?? "GET", url: request.url!)
         let data: Data
         let response: URLResponse
         do {

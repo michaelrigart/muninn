@@ -110,10 +110,10 @@ curl -s http://127.0.0.1:11434/api/tags
 
 The defaults for This Mac are: API `Ollama`, Base URL `http://127.0.0.1:11434`, Model `qwen3:8b`,
 Keep alive `0` (the model unloads after each request, which frees memory for the rest of your
-workload). Nothing to change in Settings > Engines unless you want something else. Under
-memory pressure the default path does not run the engine on This Mac and the summary waits
-instead; choosing This Mac explicitly in the "Written by" menu overrides memory pressure and
-runs it anyway. It does not override a recording: while one is running, transcription,
+workload). Nothing to change in Settings > Engines unless you want something else; Base URL, API
+and Keep alive are under the card's Advanced. Under memory pressure the default path does not run
+the engine on This Mac and the summary waits instead; choosing This Mac explicitly in the
+"Written by" menu overrides memory pressure and runs it anyway. It does not override a recording: while one is running, transcription,
 diarization and This Mac summaries wait for it to end, whichever engine is chosen.
 
 ## 5. Network Mac engine
@@ -180,12 +180,11 @@ instead of `0.0.0.0`.
 
 On This Mac, in Muninn: Settings > Engines > Network Mac:
 
-- API: `Ollama`
 - Base URL: `http://<network-mac-host>:11434` (the field's placeholder is
   `http://my-mac.local:11434`), where `<network-mac-host>` is `<name>.local`, a bare host
   name, or a private LAN IP (10.x, 172.16-31.x, 192.168.x)
 - Model: `gpt-oss:20b` (the default)
-- Keep alive: `10m` (the default)
+- Under Advanced: API `Ollama` (the default) and Keep alive `10m` (the default)
 
 Plain HTTP only works in the app for those forms. The app is allowed local networking only
 (`NSAllowsLocalNetworking` in `Muninn/Info.plist`; arbitrary loads stay off), and App Transport
@@ -198,8 +197,13 @@ private IP. ATS judges the host string, so a bare MagicDNS name (`http://my-mac:
 over a VPN, while `http://100.x.x.x` or `http://my-mac.tailnet.ts.net` does not. Otherwise the
 Network Mac needs an HTTPS front end.
 
-There is no "Test" button. The app checks reachability itself with `GET <Base URL>/api/tags`
-(2 second timeout, must return 2xx) whenever it picks an engine. Check by hand first:
+The card's status line shows whether the Network Mac answers, and its Test button checks it
+again. Muninn checks This Mac and the Network Mac when the Engines pane opens and whenever you
+change their settings; Claude is checked only when you press its Test. The card's check asks the
+server for its model list (`GET <Base URL>/api/tags` for Ollama, `/v1/models` for an OpenAI
+compatible server) within 5 seconds, and reads "Connected · <model>" only when the configured
+model is on the list. Separately, whenever the app picks an engine it asks the same URL with a
+2 second timeout and wants a 2xx; it does not look at the model. Check by hand first:
 
 ```sh
 curl -s http://<network-mac-host>:11434/api/tags
@@ -209,9 +213,9 @@ If the Network Mac is the default engine and does not answer, Muninn falls back 
 engine (unless memory pressure rules that out too, then it waits). An empty Base URL means "not
 configured" and has the same effect.
 
-Default engine: Settings > Engines > Default engine is `This Mac` out of the box. Switch it to
-`Network Mac` once the check above works. You can also rewrite one meeting with another engine
-from the "Written by" menu in the summary toolbar.
+Default engine: the radio at the top left of each card on Settings > Engines. This Mac's card
+is selected out of the box. Select the Network Mac's once its status reads "Connected". You can
+also rewrite one meeting with another engine from the "Written by" menu in the summary toolbar.
 
 ## 6. Microsoft accounts (Entra)
 
@@ -242,11 +246,12 @@ In the Entra admin center (entra.microsoft.com) of the tenant:
    for <tenant>" on the same page. An app registered for an earlier version of Muninn can remove
    `Mail.ReadWrite`; Muninn no longer asks for it.
 
-In Muninn: Settings > Accounts. Muninn starts with one account, "Work". **Add Account** adds
-another one (for example for a second tenant); its ID is derived from its display name
-(lowercased, ASCII, hyphens, unique). **Remove Account…** asks for
-confirmation, signs the account out and deletes its Keychain token. It is refused while a
-meeting is recording or being processed for that account. In the account's section:
+In Muninn: Settings > Accounts. Muninn starts with one account, "Work". **Add account…**, below
+the cards, adds another one (for example for a second tenant); its ID is derived from its display
+name (lowercased, ASCII, hyphens, unique). **Remove account…**, at the foot of the account's card,
+asks for confirmation, signs the account out and deletes its Keychain token. It is refused
+while a meeting is recording or being processed for that account, and the card says so. In the
+account's card:
 
 1. Client ID: the Application (client) ID.
 2. Tenant: the Directory (tenant) ID. The default `organizations` only works for multi-tenant
@@ -262,7 +267,7 @@ tenant and accept the consent screen. Muninn polls until you finish, shows "Read
 profile", then "Signed in" with "Your addresses: ...". Those addresses (`mail` and the user
 principal name) are merged into "Your addresses (comma separated)" for that account. They are
 how Muninn recognises you among attendees. Add any aliases to that field by hand.
-The section then shows "Signed in" with Sign out and Sign in again buttons. Tokens are in the
+The card then shows "Signed in" with Sign out and Sign in again buttons. Tokens are in the
 Keychain (service `com.michaelrigart.muninn`, account `graph.<account id>`, for example
 `graph.work`).
 
@@ -271,17 +276,20 @@ Keychain (service `com.michaelrigart.muninn`, account `graph.<account id>`, for 
 Settings > Engines > Claude:
 
 - Model: `claude-opus-5-5` (default).
-- Effort: `medium` by default; choices are `low`, `medium`, `high`, `xhigh`, `max`.
+- Effort (under Advanced): `medium` by default; choices are `low`, `medium`, `high`, `xhigh`,
+  `max`.
 - API key: paste into "API key" and press Save (or Return). It is stored in the Keychain as
-  service `com.michaelrigart.muninn`, account `claude.apiKey`; the field then shows "Key saved", and
-  Remove deletes it.
+  service `com.michaelrigart.muninn`, account `claude.apiKey`; the card then shows "Key saved", and
+  Remove deletes it. Until you press Test, the card reads "Key saved", "No key saved" or
+  "Muninn couldn't read its saved key", and Muninn does not contact Anthropic. Test reads
+  "Key saved · reachable" or says what went wrong.
 
-The default engine stays local. Claude is used only when you set Default engine to `Claude` or
-pick it per meeting in the "Written by" menu, and then the transcript leaves this Mac for
-`api.anthropic.com`. Without a saved key, choosing Claude waits instead of running.
+The default engine stays local. Claude is used only when you select its radio as the default
+engine or pick it per meeting in the "Written by" menu, and then the transcript leaves this Mac
+for `api.anthropic.com`. Without a saved key, choosing Claude waits instead of running.
 
-"Use LLM cleanup" (same tab, off by default) runs an LLM pass over the transcript before
-summarising. It only runs when an engine is available; otherwise it waits for one.
+"Use LLM cleanup" (under the Engines cards, off by default) runs an LLM pass over the transcript
+before summarising. It only runs when an engine is available; otherwise it waits for one.
 
 ## 8. Obsidian
 
@@ -289,7 +297,7 @@ Settings > Obsidian:
 
 | Field | Default | Meaning |
 |---|---|---|
-| Vault path | empty | your vault; "Choose..." opens a folder picker, so choose your Obsidian vault folder. The folder must exist. While it is empty, export and auto-file show "Choose your Obsidian vault in Settings first" and write nothing (auto-file shows it once per session). |
+| Vault path | empty | your vault; "Choose…" opens a folder picker, so choose your Obsidian vault folder. The folder must exist. While it is empty, export and auto-file show "Choose your Obsidian vault in Settings first" and write nothing (auto-file shows it once per session). |
 | Note pattern | `Meetings/{client}/{date} {title}.md` | placeholders `{area}`, `{client}`, `{date}` (yyyy-MM-dd), `{title}`; `{title}` is required |
 | Inbox folder | `Inbox` | where a note goes as `<inbox>/<date> <title>.md` when a placeholder the pattern uses has no value (no client for `{client}`, no account for `{area}`) |
 | File to Obsidian automatically | off | files a ready meeting without asking. It skips a meeting whose event is still unsettled, one already exported, and any path where a note already exists. |

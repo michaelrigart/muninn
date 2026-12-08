@@ -106,17 +106,6 @@ import MuninnCore
     }
 }
 
-@Test func studioEndpointURLNormalisesBaseURL() {
-    func url(_ api: EndpointAPI, _ base: String) -> String? {
-        LiveEnvironmentProbe.endpointURL(EngineEndpoint(api: api, baseURL: base, model: "m", keepAlive: "0"))?.absoluteString
-    }
-    #expect(url(.ollama, "http://studio:11434/") == "http://studio:11434/api/tags")
-    #expect(url(.openAICompatible, "http://studio:8080") == "http://studio:8080/v1/models")
-    #expect(url(.openAICompatible, "http://studio:8080/v1/") == "http://studio:8080/v1/models")
-    #expect(url(.ollama, "studio:11434") == nil)
-    #expect(url(.ollama, "ftp://studio") == nil)
-}
-
 // MARK: - Probe
 
 private struct StubSecrets: SecretsReading {

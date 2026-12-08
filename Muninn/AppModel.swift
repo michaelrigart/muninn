@@ -60,8 +60,40 @@ enum SidebarFilter {
     case all, needsAttention
 }
 
-enum SettingsTab: Hashable {
-    case engines, accounts, obsidian, recording, dictionary, permissions
+enum SettingsTab: Hashable, CaseIterable {
+    case engines, accounts, obsidian, recording, vocabulary, permissions
+
+    var title: String {
+        switch self {
+        case .engines: "Engines"
+        case .accounts: "Accounts"
+        case .obsidian: "Obsidian"
+        case .recording: "Recording"
+        case .vocabulary: "Vocabulary"
+        case .permissions: "Permissions"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .engines: "cpu"
+        case .accounts: "person.crop.circle"
+        case .obsidian: "folder"
+        case .recording: "record.circle"
+        case .vocabulary: "character.book.closed"
+        case .permissions: "lock.shield"
+        }
+    }
+
+    /// The window's content height for this pane.
+    var idealHeight: CGFloat {
+        switch self {
+        case .engines: 640
+        case .accounts, .recording: 600
+        case .obsidian: 560
+        case .vocabulary, .permissions: 420
+        }
+    }
 }
 
 @MainActor
@@ -101,15 +133,20 @@ final class AppModel: ObservableObject {
     @Published var eventChangesInFlight: Set<MeetingID> = []
     /// Why the flag hotkey couldn't be registered, if it couldn't.
     @Published var hotkeyError: Problem?
-    /// Why the settings couldn't be saved, and the settings that failed, so the card can save them again.
+    /// Why the last settings save failed, shown as the Settings window's card until a save succeeds or the card is dismissed.
     @Published var settingsProblem: Problem?
-    @Published private(set) var failedSettings: MuninnCore.Settings?
+    /// The text-field edits whose save failed, which the Settings window shows over the stored settings until a save succeeds.
+    @Published private(set) var heldEdits = HeldSettingsEdits()
+    /// The control change whose save failed last, which the window card's Try again saves with the held edits. It is always
+    /// newer than every held edit: a field's failed save or any successful save drops it.
+    private var retryChange: SettingsChange?
     /// What the pipeline is running and what waits for its turn.
     @Published private(set) var pipelineSnapshot = PipelineSnapshot.idle
     /// The speech models being downloaded or loaded.
     @Published private(set) var speechModels: [SpeechModelPreparation] = []
-    /// Whether a Claude API key is stored; a Keychain read that fails counts as absent.
-    @Published private(set) var claudeKeyPresent = false
+    /// Whether a Claude API key is stored, or whether the Keychain couldn't be read to tell.
+    @Published private(set) var claudeKey = ClaudeKeyState.missing
+    var claudeKeyPresent: Bool { claudeKey == .saved }
     @Published var sidebarFilter = SidebarFilter.all
     @Published var settingsTab = SettingsTab.engines
     /// Bumped by every reload, so views that read a meeting's files or texts read them again.
@@ -270,20 +307,20 @@ final class AppModel: ObservableObject {
     }
 
     /// Checks the Claude key's presence in the Keychain again; called when it may have changed. The check runs off the
-    /// main actor and reads no key data, so a Keychain access prompt can't freeze the interface. An error counts as absent.
+    /// main actor and reads no key data, so a Keychain access prompt can't freeze the interface. An error is `.unreadable`.
     func refreshClaudeKey() {
         let secrets = self.secrets
         Task { [weak self] in
-            let present = await Task.detached {
+            let state = await Task.detached { () -> ClaudeKeyState in
                 do {
-                    return try secrets.contains(LiveEnvironmentProbe.claudeKeyName)
+                    return try secrets.contains(LiveEnvironmentProbe.claudeKeyName) ? .saved : .missing
                 } catch {
                     logger.error("Checking for the Claude key failed: \(String(describing: error), privacy: .public)")
-                    return false
+                    return .unreadable
                 }
             }.value
-            guard let self, claudeKeyPresent != present else { return }
-            claudeKeyPresent = present
+            guard let self, claudeKey != state else { return }
+            claudeKey = state
         }
     }
 
@@ -491,27 +528,63 @@ final class AppModel: ObservableObject {
         SummaryRequestBuilder.resolvedUserName(settings.userName, systemFullName: NSFullUserName())
     }
 
-    func saveSettings(_ s: MuninnCore.Settings) {
+    /// Saves a change by a control, or by anything that isn't a text field. A failure shows as the window's card; the
+    /// control shows the stored value again, and the card's Try again saves the change with the held edits.
+    func updateSettings(_ change: @escaping SettingsChange) {
+        save(change, fieldID: nil)
+    }
+
+    /// Saves a text field's edit. A failure is held under the field's id: the Settings window keeps showing the edit and
+    /// marks the field, and the window's card shows the problem.
+    func updateSettingsFromField(_ id: String, _ change: @escaping SettingsChange) {
+        save(change, fieldID: id)
+    }
+
+    /// The window card's Try again: saves the held edits and the control change that failed last.
+    func retrySettings() {
+        save(retryChange ?? { _ in }, fieldID: nil)
+    }
+
+    /// Dismissing the window's card gives up the held edits and the failed control change: the window shows the stored
+    /// settings again.
+    func dismissSettingsProblem() {
+        settingsProblem = nil
+        heldEdits.removeAll()
+        retryChange = nil
+    }
+
+    /// The one save path. It writes the stored settings with the held edits applied oldest first and `change` last, so the
+    /// newest edit wins and no save reverts another. A failure holds a field's edit under its id, or keeps a control's
+    /// change for Try again, and shows the problem in the window's card.
+    private func save(_ change: @escaping SettingsChange, fieldID: String?) {
+        let candidate = heldEdits.candidate(from: settings, change: change, fieldID: fieldID)
+        guard let problem = persist(candidate) else { return }
+        if let fieldID {
+            heldEdits.hold(fieldID, problem: problem, change: change)
+        }
+        retryChange = fieldID == nil ? change : nil
+        settingsProblem = problem
+    }
+
+    /// Writes the settings and adopts them; a successful save clears every held edit, the failed control change and the
+    /// window's card. Returns the problem when it fails, after recording it in Activity. A cancelled save is silent,
+    /// changes nothing and returns nil, as it always was.
+    private func persist(_ s: MuninnCore.Settings) -> Problem? {
         do {
             try settingsStore.save(s)
         } catch {
             logger.error("Saving settings failed: \(String(describing: error), privacy: .public)")
-            guard !ActivityCenter.isCancellation(error) else { return }
+            guard !ActivityCenter.isCancellation(error) else { return nil }
             let problem = ProblemTranslator.problem(for: error, in: ProblemContext(stage: .savingSettings, subject: "the settings"))
             activity.record(problem, area: .app)
-            settingsProblem = problem
-            failedSettings = s
-            return
+            return problem
         }
+        heldEdits.removeAll()
+        retryChange = nil
         settingsProblem = nil
-        failedSettings = nil
         settingsBox.value = s
         settings = s
-    }
-
-    func dismissSettingsProblem() {
-        settingsProblem = nil
-        failedSettings = nil
+        return nil
     }
 
     func prepareMeeting(startedAt: Date, mode: CaptureMode, appName: String?) async throws -> Meeting {

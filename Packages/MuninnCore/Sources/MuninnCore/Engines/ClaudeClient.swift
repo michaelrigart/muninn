@@ -2,6 +2,8 @@ import Foundation
 
 public struct ClaudeClient: LLMClient {
     public static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+    public static let modelsEndpoint = URL(string: "https://api.anthropic.com/v1/models")!
+    public static let apiVersion = "2026-10-21"
 
     let apiKey: String
     let model: String
@@ -43,7 +45,7 @@ public struct ClaudeClient: LLMClient {
         ])
         let data = try await LLMTransport.post(Self.endpoint, headers: [
             "x-api-key": apiKey,
-            "anthropic-version": "2026-10-21",
+            "anthropic-version": Self.apiVersion,
             "anthropic-beta": "server-side-fallback-2026-07-01",
         ], body: body, provider: .anthropic, session: session)
         let response = try LLMTransport.decode(Response.self, from: data)

@@ -34,8 +34,8 @@ public struct LiveEnvironmentProbe: EnvironmentProbing {
 
     public func environment(settings: Settings) async -> EngineEnvironment {
         let sequence = tracker.begin()
-        let studio = Self.endpointURL(settings.studio)
-        let thisMac = Self.endpointURL(settings.macbook)
+        let studio = EngineCheck.modelListURL(settings.studio)
+        let thisMac = EngineCheck.modelListURL(settings.macbook)
         async let studioAnswer = reachable(studio)
         async let thisMacAnswer = thisMac == nil ? true : reachable(thisMac)
         let key: String?
@@ -73,12 +73,6 @@ public struct LiveEnvironmentProbe: EnvironmentProbing {
     private static func describe(_ error: Error) -> String {
         if case KeychainError.status(let status) = error { return String(status) }
         return String(describing: type(of: error))
-    }
-
-    static func endpointURL(_ endpoint: EngineEndpoint) -> URL? {
-        guard let base = EndpointURL.parseBase(endpoint.baseURL) else { return nil }
-        let path = endpoint.api == .ollama ? "api/tags" : "v1/models"
-        return EndpointURL.make(base: base, path: path)
     }
 
     private func reachable(_ url: URL?) async -> Bool {

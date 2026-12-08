@@ -1,7 +1,16 @@
 # Muninn UX pass — design
 
 **Date:** 2026-11-03
-**Status:** In progress — [PR #3](https://github.com/michaelrigart/muninn/pull/3) (pull request 1 of 3, merged), [PR #4](https://github.com/michaelrigart/muninn/pull/4) (pull request 2 of 3)
+**Status:** In progress — [PR #3](https://github.com/michaelrigart/muninn/pull/3) (pull request 1 of 3, merged), [PR #4](https://github.com/michaelrigart/muninn/pull/4) (pull request 2 of 3, merged); pull request 3 in three increments (see Increments), the first as PR #11 (predicted)
+**Size:** pull request 3 only, about 3,600 lines of non-test code (added plus deleted), from the
+files it touches: `SettingsView.swift` (635 lines; the panes it redesigns move to a file each),
+`SettingsFields.swift`, `SignInSheet.swift`, `AppModel.swift`, `MenuBarContent.swift`,
+`CallPromptPanel.swift`, `RecordingPill.swift`, `RecordingController.swift`, `MuninnApp.swift`,
+`MeetingDetail.swift`, `MeetingToolbar.swift`, MuninnSystem's `StudioProbe.swift`, MuninnCore's
+`Settings.swift`, `RecordingFlow.swift` and `ClaudeClient.swift`, and new files for the engine
+checks, the shortcut recorder, the app picker and the Meeting menu. Pull requests 1 and 2 merged
+before sizes were recorded.
+**Part 3 amendment sign-off:** Michael, 2026-12-08: "I follow your recommendations"
 **Mockups:** the direction and playback mockups shown to the owner on 2026-11-03 are described in
 full below; this document is the reference, the mockups were the illustration.
 
@@ -70,6 +79,59 @@ Reeder, Fantastical and Craft: crafted, calm, content first.
   at word level, click-to-listen, speaker lanes, speed control, and play marks on recap
   timestamps.
 - Muninn is a regular app with a permanent Dock icon (distribution design, same date).
+
+## Amendment for pull request 3 (2026-12-08)
+
+Pull requests 1 and 2 merged as #3 and #4. The work merged since (#5 transcript speakers, #6 email
+recap, #7–#10 build, release and tests) leaves pull request 3 standing, with these changes; the
+sections below point to them.
+
+1. **Email recap in the Meeting menu.** The [email recap design](2026-11-06-muninn-email-recap-design.md)
+   replaced the Outlook draft and its sheet, and added no menu item. The Meeting menu's "Outlook
+   draft ⌘D" becomes "Email recap… ⌘D": it opens the Email recap sheet and is unavailable for the
+   same reasons as the toolbar button.
+2. **The Network Mac's base URL stays in view.** It is what sets that engine up ("No address set"),
+   so on the Network Mac card it sits outside the Advanced disclosure, with today's URL placeholder
+   and validation. This Mac's base URL stays behind the disclosure.
+3. **Engine checks.** This Mac and the Network Mac are checked when the Engines pane opens and on
+   Test; Claude only on Test, so opening Settings sends nothing to Anthropic. A check asks the server
+   for its models (Ollama's `/api/tags`, an OpenAI-compatible server's `/v1/models`, Anthropic's
+   `/v1/models` with the saved key). The card then says:
+   - "Connected · <model>" when the server answers and lists the card's model (a name without a tag,
+     such as `llama3`, matches `llama3:latest`); otherwise the title of the problem Muninn already
+     has for that cause ("Ollama isn't running on This Mac", "The model <name> isn't installed",
+     "The Network Mac can't be reached"), or "No address set";
+   - for Claude before Test: "Key saved", "No key saved", or "Muninn couldn't read its saved key"
+     when the Keychain read fails (today Settings counts that as no key); after Test: "Key saved ·
+     reachable", or "Claude didn't accept the API key" and the other translated problems.
+
+   The status is one line on the card, not a problem card: those problems' explanations speak of
+   a meeting's recap. The status line has no action besides Test and no "Show in Activity", and the
+   pane's checks write nothing to the Activity log: they show a state, they don't report an event.
+   A failed key save or removal still shows its problem card and is recorded, as today.
+4. **The Record shortcut by recording state.**
+   - a call offered (the call prompt asking): records that call;
+   - idle, whether or not a watched app is in a call: starts a conversation, as "Record a
+     conversation…" does. A call the owner declined is recorded only through its own "Record call
+     in <app>" item in the menu, so a keypress never undoes "Not this one";
+   - the all-audio question showing, or a recording starting, running or finishing: nothing. That
+     question needs an explicit answer, and a stray press must never end a recording.
+
+   The Record and flag shortcuts can't be the same keys: the shortcut recorder refuses a
+   combination the other already uses. Each shortcut has its own "in use" problem.
+5. **Meeting menu keys and text.** A space or ⌘⌫ typed into a text field (a recap field, the find
+   bar, the Email recap sheet) types or deletes as usual: it never plays, pauses or opens Move to
+   Trash. Find ⌘F opens the transcript's find bar, switching to the Transcript tab from the Recap
+   tab, and replaces the toolbar's own ⌘F. Regenerate ⌘R uses the engine Try again uses (the
+   meeting's requested engine, else the default), and its title names it ("Regenerate with Claude").
+6. **The call prompt's place.** It sits below Muninn's menu bar icon when Muninn can find the
+   icon's window and that window lies on a screen (not hidden behind the notch or pushed off by a
+   menu bar manager), kept inside that screen; otherwise it keeps today's place, the top-right
+   corner of the screen with the pointer.
+7. **Model names.** The pickers show "Parakeet v3 — fast", "Parakeet Ultra" and "Whisper large v3
+   turbo — most accurate": Muninn has no measurement to give Parakeet Ultra a trait.
+8. **Three increments.** Pull request 3 is too large to review as one pull request, so it is
+   delivered as the three increments under Increments.
 
 ## Design system
 
@@ -374,12 +436,12 @@ each pane sized to its content.
   ("Ollama isn't running", "Connected · gpt-oss:20b", "Key saved · reachable", "No address set")
   and a Test button. Claude's card says "Sends the transcript to Anthropic to write the recap."
   Advanced fields (API kind, base URL, keep alive, effort) sit behind a disclosure, each with a
-  sentence of help.
+  sentence of help; the Network Mac's base URL stays outside it (amendment 2). What the checks ask
+  and say is amendment 3.
 - **Accounts:** a card per account with its own status and errors next to it; sign-in sheet as
   today, showing when the code expires and confirming "Copied".
 - **Recording:** an app picker for the watch list instead of bundle IDs; a shortcut recorder for
-  the flag hotkey; model pickers with human names ("Parakeet v3 — fast", "Whisper large v3 turbo —
-  most accurate").
+  the flag hotkey and the Record shortcut; model pickers with human names (amendment 7).
 - **Permissions:** Microphone and Notifications with their state; System Audio Recording and Local
   Network, which macOS doesn't report, with a sentence on when macOS asks and what a denial looks
   like. Each has a button to the right System Settings pane.
@@ -388,18 +450,22 @@ each pane sized to its content.
 ### Menu bar menu
 
 A status block first (recording with elapsed time, or the current processing work with its step,
-or "1 meeting needs attention"); then Record a conversation (with its shortcut), Show live
-transcript (only while recording); Recent (five meetings with time and status dot); Open
-Meetings ⌘O, Activity, Settings… ⌘,, Quit Muninn ⌘Q. Notices longer than one line open the
+or "1 meeting needs attention"); then the record items, by recording state as today (amendment 4):
+when idle, "Record call in <app>" for each watched call in progress and Record a conversation with
+the shortcut; while a call is offered, "Record call in <app>" with the shortcut; otherwise none.
+The other recording controls stay, by state, as today: Not this one; Record all audio and Cancel;
+Flag this moment, Pause or Resume, and Stop recording.
+Then Show live transcript (only while recording); Recent (five meetings with time and status
+dot); Open Meetings ⌘O, Activity, Settings… ⌘,, Quit Muninn ⌘Q. Notices longer than one line open the
 Activity window instead of widening the menu.
 
 ### Call prompt
 
-Anchored below Muninn's menu bar icon (away from notification banners), on glass, with the calling
+Anchored below Muninn's menu bar icon (away from notification banners; amendment 6), on glass, with the calling
 app's icon, "Call in <app>", "Record this call?", Record and Not this one, and one line on what is
 recorded. Its icon is neutral, not red. It never takes keyboard focus: a Return typed into the call
 app's chat must never start a recording. Record is a click, or the global "Record" shortcut
-(⌃⌥⌘R by default) while the prompt shows.
+(⌃⌥⌘R by default) while the prompt shows (amendment 4).
 
 ### Recording pill
 
@@ -409,8 +475,9 @@ without a tooltip. Its position is remembered across launches.
 
 ### Keyboard and accessibility
 
-- A Meeting menu: Regenerate ⌘R, Outlook draft ⌘D, Obsidian ⌘E, Move to Trash ⌘⌫, Play/Pause
-  Space, Find ⌘F; Record a conversation ⌃⌥⌘R globally (configurable like the flag hotkey).
+- A Meeting menu: Regenerate ⌘R, Email recap… ⌘D (amendment 1), Obsidian ⌘E, Move to Trash ⌘⌫,
+  Play/Pause Space, Find ⌘F (amendment 5); Record ⌃⌥⌘R globally (configurable like the flag hotkey;
+  amendment 4).
 - Every icon-only button has an accessibility label; level meters expose their value; status signs
   have text equivalents; emoji are not used as interface.
 - No fixed widths that truncate labels or names; every window and pane works at its minimum size.
@@ -435,8 +502,35 @@ next starts:
    notifications.
 2. `feat/ux-meetings-window`: toolbar, sidebar, header, recap editor with undo, Outlook draft
    sheet, transcript, playback.
-3. `feat/ux-settings-menu`: Settings, menu bar menu, call prompt, recording pill, keyboard and
-   accessibility, copy sweep.
+3. Settings, menu bar menu, call prompt, recording pill, keyboard and accessibility, copy sweep,
+   in the three increments below (amendment 8).
+
+## Increments (pull request 3)
+
+Each increment is a branch and pull request of its own, merged in this order. The second stacks on
+the first. The third starts once the first has merged, on the second's branch if that hasn't merged
+yet. Each increment meets acceptance 7 and 8 for the surfaces it owns, adds its CHANGELOG entries,
+and updates `docs/setup.md` where it describes what the increment changes.
+
+1. **Settings window** (`feat/ux-pass-part-3`, about 1,550 lines). Owns the Settings window's shell
+   and its Engines, Accounts, Obsidian and Vocabulary panes. The sidebar replaces the tabs; the
+   Engines cards and their checks (amendments 2 and 3); the Accounts cards with their own status
+   and errors; Dictionary becomes Vocabulary; a failed save shows next to its field and keeps it
+   marked unsaved. The Recording and Permissions panes stay as they are, in the sidebar. Main works
+   once it merges alone: only the Settings window changes, and every setting stays reachable.
+2. **Recording surfaces** (about 1,500 lines). Owns the Recording and Permissions panes, the menu
+   bar menu, the call prompt, the recording pill, the shortcut recorder and the app picker. The
+   Record shortcut (setting, registration, amendment 4); the shortcut recorder for it and the flag
+   hotkey; the watch-list app picker; the model names (amendment 7); Permissions with all four
+   permissions; the menu bar menu; the call prompt (amendment 6); the recording pill. Main works
+   once it merges alone: the recording flow keeps its states and only gains the shortcut, and each
+   surface replaces its predecessor whole.
+3. **Keyboard, accessibility and copy** (about 550 lines). Owns the Meeting menu and the Meetings,
+   Activity and Live transcript windows, the sign-in sheet and the Email recap sheet. The Meeting
+   menu (amendments 1 and 5); the sign-in sheet's code expiry and "Copied"; the accessibility, copy
+   and minimum-size sweep over what it owns. It sets this spec to Implemented. Main works once it
+   merges alone: the menu calls the actions the toolbar and status cards already use, and the
+   sweep changes no behaviour.
 
 ## Acceptance
 
@@ -465,6 +559,9 @@ next starts:
    has an accessibility label, and every window works at its minimum size without truncated
    controls.
 8. The owner reviews each milestone on his Mac and accepts the look.
+9. ⌃⌥⌘R does what amendment 4 lists in every recording state (a MuninnCore test over each state),
+   and with the call prompt showing, Return typed into the call app starts nothing (checked by
+   hand). A space and ⌘⌫ typed into a recap field neither play nor open Move to Trash (by hand).
 
 ## Left to the builder
 

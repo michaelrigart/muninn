@@ -82,17 +82,50 @@ final class FieldFlusher {
     }
 }
 
-/// A text field that validates and saves after a pause in typing, on submit, and when it loses focus.
-/// It writes only text the user changed, and adopts the stored value whenever it holds no unsaved edit.
+extension View {
+    /// Outlines an input while Muninn holds its edit unsaved.
+    fileprivate func failedSaveOutline(_ failed: Bool) -> some View {
+        overlay {
+            if failed {
+                RoundedRectangle(cornerRadius: Radius.chip)
+                    .stroke(Theme.attentionFill, lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// The line under an input whose edit Muninn holds unsaved. The window's card carries Try again and Show in Activity.
+private struct HeldEditNotice: View {
+    let problem: Problem
+
+    var body: some View {
+        Text(problem.redacted().title)
+            .font(Theme.meta)
+            .foregroundStyle(Theme.attentionText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Space.xs)
+            .background(Theme.contentBackground, in: RoundedRectangle(cornerRadius: Radius.chip))
+    }
+}
+
+/// A Settings text field that validates and saves after a pause in typing, on submit, when it loses focus and when it
+/// leaves the screen. It writes only text the user changed, and adopts the shown value whenever it holds no unsaved edit.
+/// A save that fails is held by the model under the field's `id`, so the shown value keeps the edit; the field is
+/// outlined, with the problem under it, until a save succeeds.
 struct DebouncedText: View {
     let title: String
+    /// The field's stable id, naming the setting it edits.
+    let id: String
     let value: String
     var prompt: String?
     var multiline = false
     var validate: (String) -> String? = { _ in nil }
     var flusher: FieldFlusher?
-    let commit: (String) -> Void
+    /// The change the text makes to the settings, or nil when it saves nothing.
+    let change: (String) -> SettingsChange?
 
+    @EnvironmentObject private var model: AppModel
     @State private var text: String
     @State private var synced: String
     @State private var error: String?
@@ -103,20 +136,22 @@ struct DebouncedText: View {
 
     init(
         _ title: String,
+        id: String,
         value: String,
         prompt: String? = nil,
         multiline: Bool = false,
         validate: @escaping (String) -> String? = { _ in nil },
         flusher: FieldFlusher? = nil,
-        commit: @escaping (String) -> Void
+        change: @escaping (String) -> SettingsChange?
     ) {
         self.title = title
+        self.id = id
         self.value = value
         self.prompt = prompt
         self.multiline = multiline
         self.validate = validate
         self.flusher = flusher
-        self.commit = commit
+        self.change = change
         _text = State(initialValue: value)
         _synced = State(initialValue: value)
     }
@@ -125,6 +160,7 @@ struct DebouncedText: View {
     private var dirty: Bool { text != synced }
 
     var body: some View {
+        let held = model.heldEdits.problem(for: id)
         VStack(alignment: .leading, spacing: 4) {
             if multiline {
                 Text(title)
@@ -133,13 +169,18 @@ struct DebouncedText: View {
                     .frame(minHeight: 120)
                     .focused($focused)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
+                    .failedSaveOutline(held != nil)
             } else {
                 TextField(title, text: $text, prompt: prompt.map { Text($0) })
                     .focused($focused)
-                    .onSubmit(apply)
+                    .onSubmit { apply() }
+                    .failedSaveOutline(held != nil)
             }
             if let error {
                 ProblemCard(problem: .notice(error), role: .attention, compact: true, handlers: ProblemHandlers())
+            }
+            if let held {
+                HeldEditNotice(problem: held)
             }
         }
         .onChange(of: text) {
@@ -165,6 +206,7 @@ struct DebouncedText: View {
         }
     }
 
+    /// Takes the shown value when the field holds no unsaved edit.
     private func adopt(_ incoming: String) {
         guard !dirty, text != incoming else { return }
         debouncer.cancel()
@@ -173,6 +215,8 @@ struct DebouncedText: View {
         error = nil
     }
 
+    /// Saves an unsaved edit that passes validation. Saved or held, the edit is then the shown value, so the text no
+    /// longer counts as unsaved.
     private func apply() {
         debouncer.cancel()
         guard dirty else {
@@ -185,14 +229,18 @@ struct DebouncedText: View {
         }
         error = nil
         synced = text
+        guard let change = change(text) else { return }
         ownCommit = true
-        commit(text)
+        model.updateSettingsFromField(id, change)
     }
 }
 
+/// Edits the client domains as rows, saving the complete ones after a pause in typing and when it leaves the screen. A save
+/// that fails is held by the model under the editor's `id`: the rows stay, outlined, with the problem under them.
 struct ClientDomainsEditor: View {
+    let id: String
     let value: [String: String]
-    let commit: ([String: String]) -> Void
+    let change: ([String: String]) -> SettingsChange
 
     private struct Row: Identifiable, Equatable {
         let id = UUID()
@@ -205,16 +253,49 @@ struct ClientDomainsEditor: View {
         var isComplete: Bool { !normalisedDomain.isEmpty && !trimmedClient.isEmpty }
     }
 
+    @EnvironmentObject private var model: AppModel
     @State private var rows: [Row]
     @State private var debouncer = Debouncer()
 
-    init(value: [String: String], commit: @escaping ([String: String]) -> Void) {
+    init(id: String, value: [String: String], change: @escaping ([String: String]) -> SettingsChange) {
+        self.id = id
         self.value = value
-        self.commit = commit
-        _rows = State(initialValue: value.sorted { $0.key < $1.key }.map { Row(domain: $0.key, client: $0.value) })
+        self.change = change
+        _rows = State(initialValue: Self.rows(for: value))
+    }
+
+    private static func rows(for value: [String: String]) -> [Row] {
+        value.sorted { $0.key < $1.key }.map { Row(domain: $0.key, client: $0.value) }
+    }
+
+    /// The domains the complete rows map to clients; the last row for a domain wins.
+    private static func domains(in rows: [Row]) -> [String: String] {
+        var result: [String: String] = [:]
+        for row in rows where row.isComplete {
+            result[row.normalisedDomain] = row.trimmedClient
+        }
+        return result
     }
 
     var body: some View {
+        let held = model.heldEdits.problem(for: id)
+        VStack(alignment: .leading, spacing: Space.s) {
+            rowEditors
+                .failedSaveOutline(held != nil)
+            if let held {
+                HeldEditNotice(problem: held)
+            }
+        }
+        .onChange(of: rows) {
+            debouncer.schedule { save() }
+        }
+        .onChange(of: value) { previous, incoming in
+            if Self.domains(in: rows) == previous { rows = Self.rows(for: incoming) }
+        }
+        .onDisappear { save() }
+    }
+
+    private var rowEditors: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach($rows) { $row in
                 VStack(alignment: .leading, spacing: 2) {
@@ -227,6 +308,7 @@ struct ClientDomainsEditor: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove this domain")
                         .help("Remove this domain")
                     }
                     if let message = issue(for: row) {
@@ -238,10 +320,6 @@ struct ClientDomainsEditor: View {
                 rows.append(Row(domain: "", client: ""))
             }
         }
-        .onChange(of: rows) {
-            debouncer.schedule { save() }
-        }
-        .onDisappear(perform: save)
     }
 
     private func issue(for row: Row) -> String? {
@@ -254,12 +332,57 @@ struct ClientDomainsEditor: View {
         return nil
     }
 
+    /// Saves the complete rows when they differ from the shown domains. Saved or held, they are then the shown domains.
     private func save() {
         debouncer.cancel()
-        var result: [String: String] = [:]
-        for row in rows where row.isComplete {
-            result[row.normalisedDomain] = row.trimmedClient
+        let result = Self.domains(in: rows)
+        guard result != value else { return }
+        model.updateSettingsFromField(id, change(result))
+    }
+}
+
+/// A sentence of help under a Settings field.
+struct SettingsHelp: View {
+    private let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(Theme.meta)
+            .foregroundStyle(Theme.secondaryText)
+    }
+}
+
+extension View {
+    /// A Settings card: the content on the content background, with the card's corners and padding.
+    func settingsCard() -> some View {
+        padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.contentBackground, in: RoundedRectangle(cornerRadius: Radius.card))
+    }
+}
+
+/// A field's visible label beside its input, whose own label is hidden.
+struct SettingsRow<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        LabeledContent {
+            content
+                .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Text(title)
+                .frame(minWidth: 80, alignment: .leading)
         }
-        if result != value { commit(result) }
     }
 }

@@ -90,7 +90,7 @@ public struct RequestFacts: Codable, Hashable, Sendable {
 public enum ProblemStage: String, Codable, Hashable, Sendable, CaseIterable {
     case recording, transcribing, identifyingSpeakers, cleaningUp, writingRecap, preparingSpeechModel, liveTranscript
     case searchingPeople, filingNote, changingEvent, readingCalendar, signingIn
-    case savingSettings, savingEdits, loadingMeetings, deletingMeeting, trashingMeeting, playingRecording, other
+    case savingSettings, savingEdits, loadingMeetings, deletingMeeting, trashingMeeting, playingRecording, checkingEngine, other
 
     public var phrase: String {
         switch self {
@@ -112,6 +112,7 @@ public enum ProblemStage: String, Codable, Hashable, Sendable, CaseIterable {
         case .deletingMeeting: "deleting the meeting"
         case .trashingMeeting: "moving the meeting to the Trash"
         case .playingRecording: "playing the recording"
+        case .checkingEngine: "checking the engine"
         case .other: "working"
         }
     }
@@ -124,6 +125,7 @@ public enum ProblemStage: String, Codable, Hashable, Sendable, CaseIterable {
         case .searchingPeople: .outlook
         case .filingNote: .obsidian
         case .changingEvent, .readingCalendar, .signingIn: .accounts
+        case .checkingEngine: .engines
         case .savingSettings, .loadingMeetings, .deletingMeeting, .trashingMeeting, .other: .app
         }
     }
