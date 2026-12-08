@@ -610,11 +610,7 @@ final class RecordingController: ObservableObject {
             syncDetector()
             dismissUnwatchedPrompt(settings.watchList)
         }
-        let wanted = Dictionary(uniqueKeysWithValues: RecordingShortcut.allCases.map { ($0, settings[keyPath: $0.keyPath]) })
-        if shortcutSettings != wanted {
-            shortcutSettings = wanted
-            registerHotkeys()
-        }
+        if updateShortcutSettings(from: settings) { registerHotkeys() }
         if showPill != settings.showPill {
             showPill = settings.showPill
             refreshPanels()
@@ -666,7 +662,17 @@ final class RecordingController: ObservableObject {
     private func setHotkeysSuspended(_ suspended: Bool) {
         guard hotkeysSuspended != suspended else { return }
         hotkeysSuspended = suspended
+        if !suspended { updateShortcutSettings(from: model.settings) }
         registerHotkeys()
+    }
+
+    /// Returns whether the shortcuts changed.
+    @discardableResult
+    private func updateShortcutSettings(from settings: MuninnCore.Settings) -> Bool {
+        let wanted = Dictionary(uniqueKeysWithValues: RecordingShortcut.allCases.map { ($0, settings[keyPath: $0.keyPath]) })
+        guard shortcutSettings != wanted else { return false }
+        shortcutSettings = wanted
+        return true
     }
 
     private func registerHotkeys() {

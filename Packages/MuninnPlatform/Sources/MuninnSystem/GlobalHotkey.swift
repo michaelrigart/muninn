@@ -52,7 +52,8 @@ public enum HotkeyLabel {
         let stored = hotkey.key.uppercased()
         guard stored.count == 1, stored.first?.isLetter == true,
               let code = HotkeyParser.carbon(Hotkey(key: stored, modifiers: ["command"]))?.keyCode,
-              let typed = typed(keyCode: UInt16(code), layout: layout ?? TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue())
+              let source = layout ?? TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let typed = typed(keyCode: UInt16(code), layout: source)
         else { return stored }
         return typed
     }
