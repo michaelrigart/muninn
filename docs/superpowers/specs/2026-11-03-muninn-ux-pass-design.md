@@ -10,7 +10,7 @@ files it touches: `SettingsView.swift` (635 lines; the panes it redesigns move t
 `Settings.swift`, `RecordingFlow.swift` and `ClaudeClient.swift`, and new files for the engine
 checks, the shortcut recorder, the app picker and the Meeting menu. Pull requests 1 and 2 merged
 before sizes were recorded.
-**Part 3 amendment sign-off:** pending
+**Part 3 amendment sign-off:** Michael, 2026-12-08: "I follow your recommendations"
 **Mockups:** the direction and playback mockups shown to the owner on 2026-11-03 are described in
 full below; this document is the reference, the mockups were the illustration.
 
