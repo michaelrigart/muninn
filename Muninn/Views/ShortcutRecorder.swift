@@ -110,6 +110,7 @@ struct ShortcutRecorder: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("\(shortcut.title) shortcut, \(HotkeyLabel.spoken(stored))")
+                .accessibilityValue(isListening ? "Listening for a shortcut" : "")
                 .accessibilityHint("Click, then type a new shortcut")
                 if isListening {
                     Text("Esc cancels")
