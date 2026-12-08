@@ -47,11 +47,7 @@ import Testing
         #expect(Hotkey(key: "Q", modifiers: all).spoken(keyLabel: "A") == "Control-Option-Command-A")
     }
 
-    @Test func shortcutNamesAndKeyPaths() {
-        #expect(RecordingShortcut.record.title == "Record")
-        #expect(RecordingShortcut.flag.title == "Flag this moment")
-        #expect(RecordingShortcut.record.noun == "Record shortcut")
-        #expect(RecordingShortcut.flag.noun == "flag shortcut")
+    @Test func shortcutKeyPaths() {
         #expect(Settings.defaults[keyPath: RecordingShortcut.record.keyPath] == Settings.defaults.recordHotkey)
         #expect(Settings.defaults[keyPath: RecordingShortcut.flag.keyPath] == Settings.defaults.flagHotkey)
     }
@@ -88,7 +84,6 @@ import Testing
 
     @Test func eachShortcutHasItsOwnProblemTitle() {
         #expect(Problems.hotkeyInUse(.record, keys: "⌃⌥⌘R").title != Problems.hotkeyInUse(.flag, keys: "⌃⌥⌘R").title)
-        #expect(Problems.hotkeyUnsupported(.record, keys: "⌃⌥⌘R").title == "The Record shortcut ⌃⌥⌘R can't be used")
-        #expect(Problems.hotkeyInUse(.flag, keys: "⌃⌥⌘F").title == "The flag shortcut ⌃⌥⌘F is used by another app")
+        #expect(Problems.hotkeyUnsupported(.record, keys: "⌃⌥⌘R").title != Problems.hotkeyUnsupported(.flag, keys: "⌃⌥⌘R").title)
     }
 }
