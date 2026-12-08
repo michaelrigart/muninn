@@ -99,9 +99,12 @@ public enum EngineCheck {
         }
     }
 
+    /// A cancellation counts as "still checking" only when this task was cancelled; one the system raised is a problem.
     /// A model list answering "not found" says the address is wrong, not that the chosen model is missing.
     private static func status(for error: Error, in context: ProblemContext) -> EngineStatus {
-        if LLMTransport.isCancellation(error) { return .checking }
+        if LLMTransport.isCancellation(error) {
+            return Task.isCancelled ? .checking : .problem(Problems.somethingWentWrong(stage: context.stage))
+        }
         var error = error
         if case LLMError.http(let status, .modelNotFound, let request) = error {
             error = LLMError.http(status: status, category: .unknown, request: request)

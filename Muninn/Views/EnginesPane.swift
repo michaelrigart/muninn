@@ -5,13 +5,14 @@ import SwiftUI
 
 private let logger = Logger(subsystem: AppIdentity.bundleIdentifier, category: "engines")
 
-/// What each engine's card shows. A result counts only while its engine's generation is current: a newer check, a
-/// Claude key change or leaving the pane makes older results stale, and they are dropped.
+/// What each engine's card shows, with the tasks that fill it. The board drops results that are no longer current: a
+/// newer check, a Claude key change or leaving the pane makes older results stale.
 @MainActor
 final class EngineStatusModel: ObservableObject {
-    @Published private(set) var statuses: [EngineKind: EngineStatus] = [:]
+    @Published private var board = EngineStatusBoard()
 
-    private var generations: [EngineKind: Int] = [:]
+    var statuses: [EngineKind: EngineStatus] { board.statuses }
+
     private var tasks: [EngineKind: Task<Void, Never>] = [:]
     private let session: URLSession
 
@@ -57,7 +58,7 @@ final class EngineStatusModel: ObservableObject {
                     return .unreadable
                 }
             }.value
-            guard let self, isCurrent(.claude, generation) else { return }
+            guard let self, board.isCurrent(.claude, generation) else { return }
             switch read {
             case .unreadable: finish(.claude, generation: generation, status: .key(.unreadable))
             case .missing: finish(.claude, generation: generation, status: .key(.missing))
@@ -73,32 +74,23 @@ final class EngineStatusModel: ObservableObject {
         begin(.claude, status: .key(state))
     }
 
+    /// Stops every check and clears every status, so the pane starts afresh when it appears again.
     func cancelAll() {
         for task in tasks.values { task.cancel() }
         tasks = [:]
-        for engine in EngineKind.allCases {
-            generations[engine, default: 0] += 1
-            if statuses[engine] == .checking { statuses[engine] = nil }
-        }
+        board.reset()
     }
 
     @discardableResult
     private func begin(_ engine: EngineKind, status: EngineStatus) -> Int {
         tasks[engine]?.cancel()
         tasks[engine] = nil
-        let generation = generations[engine, default: 0] + 1
-        generations[engine] = generation
-        statuses[engine] = status
-        return generation
-    }
-
-    private func isCurrent(_ engine: EngineKind, _ generation: Int) -> Bool {
-        generations[engine] == generation
+        return board.begin(engine, status: status)
     }
 
     private func finish(_ engine: EngineKind, generation: Int, status: EngineStatus) {
-        guard isCurrent(engine, generation) else { return }
-        statuses[engine] = status
+        guard board.isCurrent(engine, generation) else { return }
+        board.finish(engine, generation: generation, status: status)
         tasks[engine] = nil
     }
 }
@@ -183,7 +175,7 @@ private struct EngineCard: View {
                 model.settingsBinding(\.defaultEngine).wrappedValue = engine
             } label: {
                 Image(systemName: isDefault ? "largecircle.fill.circle" : "circle")
-                    .font(.title3)
+                    .imageScale(.large)
                     .foregroundStyle(isDefault ? Theme.accent : Theme.secondaryText)
             }
             .buttonStyle(.plain)

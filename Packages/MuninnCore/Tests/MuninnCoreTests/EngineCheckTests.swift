@@ -149,6 +149,24 @@ struct EngineCheckTests {
         #expect(status.line == Problems.networkMacUnreachable().title)
     }
 
+    @Test func aCancellationNobodyAskedForIsAProblem() async {
+        EngineCheckStub.reset([.init(failure: URLError(.cancelled))])
+        let status = await EngineCheck.check(endpoint(.ollama, "http://studio:11434"), engine: .studio, session: EngineCheckStub.session())
+        #expect(status.line == Problems.somethingWentWrong(stage: .checkingEngine).title)
+        #expect(status.tone == .problem)
+    }
+
+    @Test func aCancelledCheckStaysChecking() async {
+        let session = URLSession(configuration: .ephemeral)
+        let target = endpoint(.ollama, "http://127.0.0.1:9")
+        let task = Task { () -> EngineStatus in
+            while !Task.isCancelled { await Task.yield() }
+            return await EngineCheck.check(target, engine: .macbook, session: session)
+        }
+        task.cancel()
+        #expect(await task.value == .checking)
+    }
+
     @Test func networkMacWithoutAnAddressSendsNothing() async {
         EngineCheckStub.reset([])
         let status = await EngineCheck.check(endpoint(.ollama, ""), engine: .studio, session: EngineCheckStub.session())
@@ -186,6 +204,12 @@ struct EngineCheckTests {
         let status = await EngineCheck.checkClaude(apiKey: "sk-test", session: EngineCheckStub.session())
         #expect(status.line == Problems.claudeKeyRejected().title)
         #expect(status.tone == .problem)
+    }
+
+    @Test func claudeCancellationNobodyAskedForIsAProblem() async {
+        EngineCheckStub.reset([.init(failure: URLError(.cancelled))])
+        let status = await EngineCheck.checkClaude(apiKey: "sk-test", session: EngineCheckStub.session())
+        #expect(status.line == Problems.somethingWentWrong(stage: .checkingEngine).title)
     }
 
     @Test func claudeNotFoundIsNotReadAsAMissingModel() async {
