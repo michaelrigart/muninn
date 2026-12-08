@@ -27,7 +27,7 @@ struct RecordingPane: View {
                         }
                     }
                 }
-                SettingsHelp("Records the call Muninn offers, or starts a conversation when none is offered.")
+                SettingsHelp("The Record shortcut records the call Muninn offers, or starts a conversation when none is offered.")
             }
             Section("Recording") {
                 Toggle("Show the recording pill", isOn: model.settingsBinding(\.showPill))
