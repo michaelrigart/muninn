@@ -104,7 +104,7 @@ final class PanelHost<Content: View> {
         self.resetsOnHide = resetsOnHide
         panel.contentView = hosting
         hosting.onContentSizeChange = { [weak self] in
-            DispatchQueue.main.async { self?.fit() }
+            DispatchQueue.main.async { if self?.panel.isVisible == true { self?.fit() } }
         }
         if onUserMove != nil {
             moveObserver = NotificationCenter.default.addObserver(
