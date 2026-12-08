@@ -198,8 +198,10 @@ struct DebouncedText: View {
         }
     }
 
+    /// Takes the stored value when the field holds no unsaved edit. A failed save counts as older than the incoming
+    /// value: another control's successful save of the same setting is the newer edit.
     private func adopt(_ incoming: String) {
-        guard !dirty, text != incoming else { return }
+        guard failure != nil || (!dirty && text != incoming) else { return }
         debouncer.cancel()
         synced = incoming
         text = incoming
