@@ -47,9 +47,10 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
    until a save succeeds. If such a field leaves the screen (another pane, closing Settings) with
    its edit still unsaved, the window-level card takes over, holding that edit for its Try again.
    Toggles, pickers and the default-engine radio snap back to the stored value, so their failure
-   shows as today's window-level card. Every successful save clears the window-level card. With
-   several failed fields at once, the window card keeps the last one's edit; the others keep theirs
-   while they are on screen and try again when they leave it.
+   shows as today's window-level card. Every successful save clears the window-level card. The
+   window card holds one change, the latest handed to it; a field's failed edit stays the field's
+   own until the field leaves the screen. Known limit: a held change is dropped when another
+   control saves successfully before Try again (main drops it sooner).
 3. **Check timing.** This Mac and the Network Mac are checked when the Engines pane appears, when
    their endpoint settings change, and on Test; timeout 5 s. Each engine has a generation counter,
    and a result for an older generation is dropped.
@@ -57,9 +58,9 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
    `claudeKeyPresent` stays as `claudeKey == .saved`, so the pipeline and status cards keep working.
 5. **A new problem stage**, `ProblemStage.checkingEngine` ("checking the engine", area Engines), so a
    check that fails for an unknown reason doesn't read "while writing the recap".
-6. **A failed model-list request never reads "isn't installed".** The list endpoint doesn't report
-   missing models, so a non-2xx from it is translated without the model-not-found category (a 404
-   there means the wrong API kind or path).
+6. **A failed model-list request never reads "isn't installed".** The list endpoints (the local
+   servers' and Anthropic's) don't report missing models, so a non-2xx from them is translated
+   without the model-not-found category (a 404 there means the wrong API kind or path).
 7. **"Key saved" is in the success colour**, as the spec's colour table says; "No key saved" and "No
    address set" in attention; "Checking…" in secondary text.
 
@@ -168,7 +169,7 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
     `.problem(Problems.modelNotInstalled(model:engine:api:))`. Cancellation returns `.checking`.
   - `checkClaude`: `GET ClaudeClient.modelsEndpoint` with `x-api-key` and `anthropic-version`,
     provider `.anthropic`; 2xx → `.reachable`; errors through the translator with
-    `ProblemContext(stage: .checkingEngine, engine: .claude)`.
+    `ProblemContext(stage: .checkingEngine, engine: .claude)`, with the same `.modelNotFound` remap.
   - `ProblemStage.checkingEngine`: phrase `"checking the engine"`, area `.engines`.
   - `line`: `.problem(p)` → `p.title`; `.key(.unreadable)` → `Problems.keychainUnreadable().title`;
     the others as the tests pin them.
@@ -201,11 +202,12 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
   - `AppModel.claudeKey: ClaudeKeyState` (`@Published private(set)`), and
     `var claudeKeyPresent: Bool { claudeKey == .saved }`.
   - `func AppModel.updateSettingsFromField(_ change: (inout MuninnCore.Settings) -> Void) -> Problem?`:
-    saves like `updateSettings`; on failure records the problem in Activity, sets
-    `failedSettings` to the attempted settings and returns the problem, without setting
-    `settingsProblem`.
-  - `func AppModel.keepFailedFieldEdit(_ problem: Problem)`: sets `settingsProblem`, so the window
-    card shows and its Try again saves `failedSettings`.
+    saves like `updateSettings`; on failure records the problem in Activity, keeps the attempted
+    settings in a private `failedFieldSettings` slot and returns the problem. It never touches
+    `settingsProblem` or `failedSettings`.
+  - `func AppModel.keepFailedFieldEdit(_ problem: Problem)`: moves `failedFieldSettings` into
+    `failedSettings` and sets `settingsProblem`, so the window card shows and its Try again saves
+    that edit.
   - `EnvironmentValues.keepFailedFieldEdit: ((Problem) -> Void)?` (default `nil`), which
     `DebouncedText` and `ClientDomainsEditor` call when they leave the screen with a failed edit.
   - `DebouncedText(... commit: @escaping (String) -> Problem?)` and
@@ -218,7 +220,8 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
   before the attempt, clear `ownCommit`, keep the text, and show the problem under the field as a
   compact `ProblemCard` whose Try again runs `apply()`; outline the field with
   `Theme.attentionFill` while that problem stands; a successful save clears both. On disappear it
-  applies once more and, if that fails too, passes the problem to `keepFailedFieldEdit`. The client
+  applies any unsaved edit and, if the save on disappear fails, passes the problem to
+  `keepFailedFieldEdit`. The client
   domains editor does the same under the editor. Every existing `DebouncedText` and
   `ClientDomainsEditor` call site returns `model.updateSettingsFromField { … }`, or `nil` where it
   saves nothing. The accounts helper that both the fields and the sign-in sheet's address merge use
@@ -353,16 +356,18 @@ and Accounts move to a file each, the other panes stay in `SettingsView.swift`.
   Dictionary pane is now Vocabulary. `### Fixed`: Settings no longer says there's no Claude key
   when the key can't be read.
 - [ ] **Step 3: Acceptance 7 for this increment's surfaces.** Every `Image(systemName:)` button in
-  `EnginesPane.swift`, `AccountsPane.swift` and `SettingsView.swift` has an `accessibilityLabel`
-  (`rg -n 'Image\(systemName' Muninn/Views/EnginesPane.swift Muninn/Views/AccountsPane.swift Muninn/Views/SettingsView.swift`,
+  `EnginesPane.swift`, `AccountsPane.swift`, `SettingsView.swift` and `SettingsFields.swift` has an
+  `accessibilityLabel`
+  (`rg -n 'Image\(systemName' Muninn/Views/EnginesPane.swift Muninn/Views/AccountsPane.swift Muninn/Views/SettingsView.swift Muninn/Views/SettingsFields.swift`,
   then read each hit); every role-coloured text sits on `Theme.contentBackground`;
   `swift test --package-path Packages/MuninnCore --filter PaletteTests` passes.
 - [ ] **Step 4: Commit.** `Document the Settings window and record it in the changelog`
 
 ## Check by hand (for the PR; the owner runs these, acceptance 8)
 
-Where a check says so, run a build with a scratch settings folder:
-`open --env XDG_CONFIG_HOME="$(mktemp -d)" /Applications/Muninn.app`.
+Where a check says so, quit Muninn first, then start it on a scratch settings folder:
+`scratch=$(mktemp -d); mkdir "$scratch/muninn"; open --env XDG_CONFIG_HOME="$scratch" /Applications/Muninn.app`
+(with Muninn already running, `open` only activates it and ignores `--env`).
 
 1. Every pane opens from the sidebar, from the menu bar's Settings… and from a problem's "Engine
    settings"; each fits the window in light and dark with no truncated label or control.
@@ -374,9 +379,10 @@ Where a check says so, run a build with a scratch settings folder:
    address set".
 4. Claude's card says "Key saved" or "No key saved"; Little Snitch shows no connection from Muninn
    to `api.anthropic.com` until Test, which then reads "Key saved · reachable".
-5. In a scratch settings folder made read-only (`chmod a-w <scratch>/muninn`), type in Vocabulary:
+5. On the scratch settings folder, made read-only (`chmod a-w "$scratch/muninn"`), type in Vocabulary:
    the problem shows under the field and the text stays. Switch to Engines: the window card shows
-   it. Make the folder writable again and press Try again: the edit is saved.
+   it. Make the folder writable again (`chmod u+w "$scratch/muninn"`) and press Try again: the edit
+   is saved.
 6. Add, sign in to, sign out of and remove an account; a removal refused for a busy meeting shows on
    that account's card.
 7. The owner accepts the look of the Settings window.
