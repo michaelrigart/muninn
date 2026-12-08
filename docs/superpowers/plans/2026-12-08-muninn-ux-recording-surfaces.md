@@ -53,47 +53,64 @@ which this plan reuses.
 2. **Each shortcut has its own problem**, named in its title ("The Record shortcut ⌃⌥⌘R is used by
    another app", "The flag shortcut ⌃⌥⌘F …"), kept per shortcut on `AppModel.shortcutProblems` and
    shown under that shortcut's recorder. A settings file edited by hand to give both the same keys
-   keeps them for Record; the flag shortcut then shows "can't be used".
+   keeps them for Record; the flag shortcut then shows "can't be used". While Record has a problem,
+   the call prompt and the menu don't show its keys.
 3. **Muninn's own shortcuts are off while a recorder listens.** A Carbon hot key reaches Muninn
    before any key event, so pressing ⌃⌥⌘R in the recorder would otherwise start a conversation.
-   Listening ends on Escape, on a click on the recorder, on an accepted shortcut, when the pane
-   disappears, and when Muninn stops being the active app.
-4. **The recorder, the app picker and the model pickers save as controls** (`updateSettings`):
+   The recorder takes only key events for its own window. Listening ends on Escape, on a click on
+   the recorder, on an accepted shortcut, on pressing the shortcut it already has (nothing is
+   saved), when the pane disappears, and when the recorder's window stops being the key window.
+4. **A recorded shortcut needs control or option.** With only ⌘ or ⇧⌘, one stray ⌘Q or ⌘Z in the
+   recorder would take that command away from every app while Muninn runs. Which keys a recorder
+   accepts, and in which order it refuses, is a MuninnCore function with tests
+   (`ShortcutCapture`). Shortcuts already stored are registered as before.
+5. **Keys are stored as today and shown as the keyboard types them.** A shortcut is stored by the
+   US name of the physical key, which is what Carbon registers. Everything that shows a shortcut
+   names the key the current keyboard layout types there, so on AZERTY the key labelled A shows as
+   A, not Q (`HotkeyLabel` in MuninnSystem). Accessibility labels spell the modifiers out
+   ("Control-Option-Command-R").
+6. **The recorder, the app picker and the model pickers save as controls** (`updateSettings`):
    a failed save shows the stored value again and the window's card offers Try again, as
    increment 1's decision 2 (revised) does for every control. No text field is left in the pane.
-5. **The menu's status block shows every line that applies**, in this order: recording, current
+7. **The menu's status block shows every line that applies**, in this order: recording, current
    work, needs attention, sign-in needed, recording notices. The spec lists them as alternatives;
-   showing only one would hide information (anti-goal). Each notice is one menu item cut to one
-   line (48 characters) that opens the problem in Activity, so nothing widens the menu.
-6. **Where the call prompt goes** (amendment 6): the icon counts as on screen when its centre is on
+   showing only one would hide information (anti-goal). Nothing widens the menu: each notice is
+   one item cut to one line (48 characters) that opens the problem in Activity, and the work line
+   cuts the meeting title (32 characters).
+8. **Where the call prompt goes** (amendment 6): the icon counts as on screen when its centre is on
    a screen and, on a screen with a notch, inside one of the areas beside the notch. The prompt is
    centred under the icon, its top 8 pt below the menu bar, kept 8 pt inside that screen's visible
-   frame. Otherwise today's place: 16 pt from the top-right corner of the pointer's screen.
-7. **The pill's position** is saved to `pill.json` in Muninn's state folder, beside
-   `playback.json`, after the owner drags it. It is restored only when the pill fits wholly on a
-   connected screen; otherwise it goes where it goes today, top centre of the pointer's screen.
-8. **Model names** come from a new `SpeechModelID.pickerName`; `displayName` stays as it is for the
-   live transcript window and the download messages.
-9. **`HotkeyText` goes** (typed shortcut text, its parse and format, and `SettingsValidation.hotkey`)
-   with the text field it served; problems and the interface show keys as symbols.
-10. **Permissions are cards** like Accounts, so the status text in a role colour sits on the
+   frame. Otherwise today's place: 16 pt from the top-right corner of the pointer's screen. The
+   icon is Muninn's visible status bar window on the pointer's screen, else on the main screen.
+9. **The pill's position** is saved to `pill.json` in Muninn's state folder, beside
+   `playback.json`, after the owner drags it. It is used only while the pill fits wholly on a
+   connected screen, at launch and each time the pill shows; otherwise the pill goes where it goes
+   today, top centre of the pointer's screen.
+10. **Model names** come from a new `SpeechModelID.pickerName`; `displayName` stays as it is for
+    the live transcript window and the download messages.
+11. **`HotkeyText` goes** (typed shortcut text, its parse and format, and
+    `SettingsValidation.hotkey`) with the text field it served.
+12. **Permissions are cards** like Accounts, so the status text in a role colour sits on the
     content background. The Permissions pane's ideal height becomes 640.
-11. **Menu copy:** "Open Meetings" (a window, so no ellipsis); "Show live transcript" only while
-    recording; "Sign in again to <account>…" replaces the "⚠ … (calendar)" item and opens the
-    Accounts pane.
+13. **Menu copy:** "Open Meetings" and "Record a conversation" lose their ellipses (no more input
+    follows); "Show live transcript" only while recording; "Sign in again to <account>…" replaces
+    the "⚠ … (calendar)" item and opens the Accounts pane. While starting, only Stop recording
+    shows; while finishing, Stop recording is disabled (as today, in the menu and the pill).
 
 ## Review focus
 
 1. A Record shortcut press in every recording state: never ends a recording or starts a second
    one, records an offered call, and never records a declined one (Task 1 tests; by hand, check 3).
-2. Pressing the current Record shortcut while a recorder listens starts nothing (decision 3; by
-   hand, check 2).
+2. A recorder that listens takes only keys meant for it: a stray ⌘Q, ⌘Z, or typing in another
+   window never becomes a shortcut, and pressing the current Record shortcut starts nothing
+   (decisions 3 and 4; Task 1 `ShortcutCapture` tests; by hand, check 2).
 3. A menu bar icon behind the notch or pushed off by a menu bar manager: the prompt falls back to
-   the top-right corner and never lands off screen (Task 2 tests).
-4. A pill position saved on a display that is no longer connected: the pill shows at the default
-   place (Task 2 test).
+   the top-right corner and never lands off screen or under the notch (Task 2 tests, including
+   the notch areas in either coordinate space; by hand, check 5).
+4. A pill position on a display that is no longer connected, at launch or mid-session: the pill
+   shows at the default place (Task 2 tests; Task 7 re-places on show; by hand, check 6).
 5. A shortcut save that fails: the recorder shows the stored keys and the window card's Try again
-   saves the new ones (decision 4; by hand, check 10).
+   saves the new ones (decision 6; by hand, check 10).
 
 ---
 
@@ -129,6 +146,13 @@ which this plan reuses.
     shortcut when its keys are the same; never itself).
   - `public enum RecordShortcutAction: Equatable, Sendable { case recordCall, startConversation, nothing }`
     and `RecordingFlow.recordShortcut(in state: RecordingFlowState) -> RecordShortcutAction`.
+  - `public enum ShortcutCapture` (decision 4) with
+    `enum Refusal: Equatable, Sendable { case unknownKey, needsControlOrOption, taken(by: RecordingShortcut) }`,
+    `enum Outcome: Equatable, Sendable { case accept(Hotkey), unchanged, refuse(Refusal) }` and
+    `static func evaluate(key: String?, modifiers: [String], for shortcut: RecordingShortcut, in settings: Settings) -> Outcome`,
+    checking in this order: no key → `.unknownKey`; neither control nor option → `.needsControlOrOption`;
+    the same keys as the shortcut's stored ones → `.unchanged`; the other shortcut's keys →
+    `.taken(by:)`; otherwise `.accept(Hotkey(key: key, modifiers: modifiers))`.
   - `Problems.hotkeyInUse(_ shortcut: RecordingShortcut, keys: String, details:)` and
     `Problems.hotkeyUnsupported(_ shortcut: RecordingShortcut, keys: String, details:)`; titles
     `"The \(shortcut.noun) \(keys) is used by another app"` and
@@ -146,17 +170,26 @@ which this plan reuses.
   - `conflict`: with the defaults, `RecordingShortcut.record.conflict(for: <⌃⌥⌘F>, in: .defaults)`
     → `.flag`; `for: <⌃⌥⌘G>` → nil; `RecordingShortcut.flag.conflict(for: <⌃⌥⌘F>, in: .defaults)`
     → nil (its own keys).
+  - `ShortcutCapture.evaluate` with `.defaults`, for `.record` unless named: key nil →
+    `.refuse(.unknownKey)`; `"Q"` + `["command"]` and `"Q"` + `["shift","command"]` →
+    `.refuse(.needsControlOrOption)`; `"F"` + `["command"]` → `.refuse(.needsControlOrOption)`
+    (that refusal comes before the conflict); `"R"` + `["command","control","option"]` →
+    `.unchanged`; `"F"` + `["control","option","command"]` → `.refuse(.taken(by: .flag))`; the same
+    for `.flag` with `"R"` → `.refuse(.taken(by: .record))`; `"G"` + `["control","option","command"]`
+    → `.accept(Hotkey(key: "G", modifiers: ["control","option","command"]))`; `"G"` + `["option"]`
+    → accepted.
   - Problems: `hotkeyInUse(.record, keys: "⌃⌥⌘R").title != hotkeyInUse(.flag, keys: "⌃⌥⌘R").title`
     (the notice dedupes by title, so both must be able to show).
   - Storage: `Settings.defaults.recordHotkey == Hotkey(key: "R", modifiers: ["control","option","command"])`;
     a file without `recordHotkey` loads the default; `"recordHotkey":{"key":"G"}` loads `G` with
-    `["control","option","command"]`; `"recordHotkey":"R"` loads the default.
+    `["control","option","command"]`; `"recordHotkey":{"modifiers":["command","shift"]}` loads key
+    `R` (the Record default, not the flag's `F`); `"recordHotkey":"R"` loads the default.
 - [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnCore --filter "RecordingShortcutTests|StorageTests"` → fails to compile.
 - [ ] **Step 3: Implement** the Interfaces above; update the existing problem tests and the two
   `RecordingController` call sites (`.flag`, keys still from `HotkeyText.format` until Task 3).
 - [ ] **Step 4: Run the suites.** `swift test --package-path Packages/MuninnCore` → all pass; build
   the app → succeeds.
-- [ ] **Step 5: Commit.** `Decide what the Record shortcut does in each recording state`
+- [ ] **Step 5: Commit.** `Decide what the Record shortcut does in each recording state and which keys a recorder takes`
 
 ### Task 2: Panel placement and the pill's remembered position in MuninnCore
 
@@ -171,10 +204,14 @@ which this plan reuses.
 **Interfaces:**
 - Produces:
   - `public struct ScreenArea: Equatable, Sendable { var frame: CGRect; var visibleFrame: CGRect; var besideNotch: [CGRect] }`
-    (`besideNotch` empty on a screen without a notch), with a public memberwise init.
+    (`besideNotch` empty on a screen without a notch), with a public memberwise init and
+    `init(frame: CGRect, visibleFrame: CGRect, auxiliaryTopLeft: CGRect?, auxiliaryTopRight: CGRect?)`,
+    which takes `NSScreen`'s two auxiliary areas as AppKit gives them: each area that doesn't lie
+    inside `frame` is read as relative to the screen and offset by `frame.origin`; nil areas are
+    left out.
   - `public enum PanelPlacement` with `static let margin: CGFloat = 8`, and
     - `static func belowIcon(_ icon: CGRect, size: CGSize, screens: [ScreenArea]) -> CGPoint?`:
-      the panel's top-left (AppKit coordinates, y up) per decision 6, nil when the icon is not on
+      the panel's top-left (AppKit coordinates, y up) per decision 8, nil when the icon is not on
       screen;
     - `static func topRight(size: CGSize, in visible: CGRect) -> CGPoint`:
       `(visible.maxX - size.width - 16, visible.maxY - 16)`;
@@ -200,7 +237,13 @@ which this plan reuses.
   - icon `(2900,1055,24,25)` with both plain and second screens → placed inside the second
     screen's visible frame, top `1047`;
   - `restored`: `(100,800)` with the plain screen → `(100,800)`; `(2000,800)` with only the plain
-    screen → nil; `nil` → nil;
+    screen → nil; `(1300,800)` (runs off the right edge) → nil; `(100,100)` (runs off the bottom)
+    → nil; `nil` → nil;
+  - the auxiliary-area init: both areas nil → `besideNotch` empty; areas given relative to a screen
+    at `frame (1440,0,1512,982)` (`(0,950,660,32)` and `(852,950,660,32)`) → `(1440,950,660,32)`
+    and `(2292,950,660,32)`; the same areas already global (`(1440,950,660,32)`,
+    `(2292,950,660,32)`) → unchanged; for the notched screen at the origin, either form gives the
+    same areas; and an icon at `(2140,950,24,32)` on that offset screen → nil (behind the notch);
   - `RememberedPosition`: save `(120.5, 640)` and a new instance on the same file loads it; a
     missing file and a file holding `not json` load nil.
 - [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnCore --filter PanelPlacementTests` → fails to compile.
@@ -219,7 +262,7 @@ which this plan reuses.
 - Modify: `Muninn/AppModel.swift` (`hotkeyError` → `shortcutProblems`, `listeningShortcut`)
 - Modify: `Muninn/Views/SettingsView.swift:195-202` (read `shortcutProblems[.flag]` until Task 4)
 - Modify: `Packages/MuninnPlatform/Sources/MuninnSystem/GlobalHotkey.swift` (add
-  `HotkeyParser.key(forKeyCode:)`)
+  `HotkeyParser.key(forKeyCode:)` and `HotkeyLabel`)
 - Modify: `Packages/MuninnPlatform/Tests/MuninnSystemTests/SystemTests.swift`
 
 **Interfaces:**
@@ -229,14 +272,28 @@ which this plan reuses.
   - `AppModel.shortcutProblems: [RecordingShortcut: Problem]` (`@Published`), replacing
     `hotkeyError`.
   - `AppModel.listeningShortcut: RecordingShortcut?` (`@Published`): the recorder that is listening.
-  - `RecordingController.recordShortcutPressed()` and `var recordHotkey: Hotkey`
-    (`model.settings.recordHotkey`, for the call prompt's hint).
+  - `RecordingController.recordShortcutPressed()` and `var recordHotkeyHint: Hotkey?`:
+    `model.settings.recordHotkey`, or nil while `model.shortcutProblems[.record]` is set
+    (decision 2), for the call prompt and the menu.
   - `HotkeyParser.key(forKeyCode: Int) -> String?`: the inverse of its key table.
+  - `public enum HotkeyLabel` in MuninnSystem (decision 5), with
+    `static func symbols(_ hotkey: Hotkey) -> String` (as `Hotkey.symbols`, but with the key the
+    current keyboard layout types), `static func key(_ hotkey: Hotkey) -> String` (that key
+    alone) and `static func spoken(_ hotkey: Hotkey) -> String`
+    ("Control-Option-Command-R", modifiers in the same order as the symbols). Letter and digit keys
+    go through the current layout (`TISCopyCurrentKeyboardLayoutInputSource`,
+    `kTISPropertyUnicodeKeyLayoutData`, `UCKeyTranslate` with no modifiers, uppercased); function
+    keys, and any key the layout gives nothing printable for, keep the stored name. Every place in
+    the app that shows or speaks a shortcut uses it, problem titles included.
 
 - [ ] **Step 1: Write the failing tests** in `SystemTests.swift`: `key(forKeyCode: kVK_ANSI_R) == "R"`,
   `key(forKeyCode: kVK_ANSI_7) == "7"`, `key(forKeyCode: kVK_F5) == "F5"`,
   `key(forKeyCode: kVK_Return) == nil`; and for each of those three keys,
   `HotkeyParser.carbon(Hotkey(key: key, modifiers: ["command"]))?.keyCode == UInt32(code)`.
+  `HotkeyLabel.symbols(Hotkey(key: "F5", modifiers: ["command","shift"])) == "⇧⌘F5"`;
+  `HotkeyLabel.spoken(Hotkey(key: "F5", modifiers: ["command","control","option"])) == "Control-Option-Command-F5"`;
+  `HotkeyLabel.symbols(<⌃⌥⌘R>)` starts with `"⌃⌥⌘"` and ends in exactly one more character (the
+  letter depends on the machine's layout, so it is checked by hand, check 2).
 - [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnPlatform --filter SystemTests` → fails to compile.
 - [ ] **Step 3: Implement.**
   - `RecordingController` keeps `[RecordingShortcut: GlobalHotkey]` and the hot keys it registered
@@ -246,7 +303,7 @@ which this plan reuses.
   - Registering: Record first, then flag. The flag shortcut with the same keys as Record is not
     registered and gets `hotkeyUnsupported(.flag, …)` (decision 2). Other failures keep today's
     mapping (`.unsupported` → `hotkeyUnsupported`, a status → `hotkeyInUse` with the `OSStatus`
-    details), with `keys: hotkey.symbols`. A shortcut's problem is set in
+    details), with `keys: HotkeyLabel.symbols(hotkey)`. A shortcut's problem is set in
     `model.shortcutProblems[shortcut]` (nil on success) and posted only when it differs from the one
     already held, so suspending and resuming doesn't post it again.
   - The Record handler calls `recordShortcutPressed()`, which switches on
@@ -272,28 +329,32 @@ which this plan reuses.
 - Modify: `Packages/MuninnPlatform/Sources/MuninnSpeech/SpeechModels.swift` (`pickerName`)
 
 **Interfaces:**
-- Consumes: `RecordingShortcut` (`noun`, `keyPath`, `conflict`), `Hotkey.symbols`,
-  `HotkeyParser.carbon`, `HotkeyParser.key(forKeyCode:)`, `AppModel.listeningShortcut`,
+- Consumes: `RecordingShortcut` (`title`, `noun`, `keyPath`), `ShortcutCapture.evaluate`,
+  `HotkeyLabel`, `HotkeyParser.key(forKeyCode:)`, `AppModel.listeningShortcut`,
   `AppModel.shortcutProblems`, `updateSettings`, `editedSettings`.
 - Produces: `SpeechModelID.pickerName`: "Parakeet v3 — fast", "Parakeet Ultra", "Whisper large v3
   turbo — most accurate" (amendment 7).
 
 - [ ] **Step 1: Implement `ShortcutRecorder(shortcut: RecordingShortcut)`.** A bordered button
-  showing the stored keys as symbols; while `model.listeningShortcut == shortcut` it reads
-  "Type a shortcut…" with "Esc cancels" in secondary text beside it. A click sets
+  showing the stored keys with `HotkeyLabel.symbols`; while `model.listeningShortcut == shortcut`
+  it reads "Type a shortcut…" with "Esc cancels" in secondary text beside it. A click sets
   `listeningShortcut` to this shortcut, or to nil when it is already listening. While listening, a
-  local `keyDown` monitor consumes every key: Escape ends listening; otherwise it builds a `Hotkey`
-  from the key code (`HotkeyParser.key(forKeyCode:)`) and the control, option, shift and command
-  flags (in that order) and refuses, keeping on listening, with an attention notice under the
-  recorder:
-  - an unknown key: "Use a letter, a digit or F1 to F12";
-  - no control, option or command (`HotkeyParser.carbon` is nil): "Add control, option or command";
-  - a conflict: "\(symbols) is already the \(other.noun)".
+  local `keyDown` monitor consumes the key events of the recorder's own window (found through a
+  background `NSViewRepresentable`) and passes every other event on (decision 3): Escape ends
+  listening; otherwise it calls `ShortcutCapture.evaluate` with
+  `HotkeyParser.key(forKeyCode:)` and the control, option, shift and command flags (in that order)
+  and acts on the outcome:
+  - `.accept(hotkey)`: `model.updateSettings { $0[keyPath: shortcut.keyPath] = hotkey }` and end
+    listening (decision 6);
+  - `.unchanged`: end listening, save nothing;
+  - `.refuse`, keeping on listening, with an attention notice under the recorder: `.unknownKey` →
+    "Use a letter, a digit or F1 to F12"; `.needsControlOrOption` → "Add control or option";
+    `.taken(by: other)` → "\(HotkeyLabel.symbols(pressed)) is already the \(other.noun)".
 
-  An accepted shortcut saves with `model.updateSettings { $0[keyPath: shortcut.keyPath] = hotkey }`
-  and ends listening (decision 4). Listening also ends on disappear and on
-  `NSApplication.didResignActiveNotification`. Accessibility label "\(shortcut.title) shortcut,
-  \(symbols)", hint "Click, then type a new shortcut".
+  Listening also ends on disappear and when the recorder's window posts
+  `NSWindow.didResignKeyNotification`. Accessibility label
+  "\(shortcut.title) shortcut, \(HotkeyLabel.spoken(stored))", hint "Click, then type a new
+  shortcut".
 - [ ] **Step 2: Implement `WatchListPicker`.** One row per entry of `model.editedSettings.watchList`
   (identified by index): the app's icon (20 pt, from `NSWorkspace.urlForApplication(withBundleIdentifier:)`)
   and name (`AppNames.name(bundleID:)`); an app that isn't installed shows its bundle identifier
@@ -325,7 +386,7 @@ which this plan reuses.
 **Files:**
 - Create: `Muninn/Views/PermissionsPane.swift`
 - Modify: `Muninn/Views/SettingsView.swift` (remove `PermissionsTab`; show `PermissionsPane()`)
-- Modify: `Muninn/AppModel.swift` (`SettingsTab.idealHeight`: Permissions 640, decision 10)
+- Modify: `Muninn/AppModel.swift` (`SettingsTab.idealHeight`: Permissions 640, decision 12)
 
 - [ ] **Step 1: Implement** a scroll view of four `settingsCard()`s, each with the permission's name
   (`Theme.interface`, semibold), its state line, one sentence, and a button to its System Settings
@@ -352,35 +413,43 @@ which this plan reuses.
 
 ### Task 6: Menu bar menu
 
-**Depends on:** Task 1.
+**Depends on:** Tasks 1 and 3.
 
 **Files:**
 - Create: `Packages/MuninnCore/Sources/MuninnCore/Presentation/MenuText.swift`
 - Create: `Packages/MuninnCore/Tests/MuninnCoreTests/MenuTextTests.swift`
+- Modify: `Packages/MuninnCore/Sources/MuninnCore/Pipeline/ProcessingDisplay.swift:58-61` and
+  `Packages/MuninnCore/Tests/MuninnCoreTests/ProcessingDisplayTests.swift` (the work line cuts its
+  title; the menu is its only caller)
 - Modify: `Muninn/Views/MenuBarContent.swift`
 
 **Interfaces:**
-- Consumes: `Settings.recordHotkey`, `SidebarSign`, `MeetingLabels.sidebarTime`,
-  `MeetingGrouping.group`, `ProcessingDisplay.workLine` and `.attentionLine`.
+- Consumes: `RecordingController.recordHotkeyHint`, `HotkeyLabel.key`, `SidebarSign`,
+  `MeetingLabels.sidebarTime`, `MeetingGrouping.group`, `Timestamp.format`,
+  `ProcessingDisplay.workLine` and `.attentionLine`.
 - Produces: `MenuText.oneLine(_ text: String, limit: Int = 48) -> String`.
 
 - [ ] **Step 1: Write the failing tests** for `oneLine`: a 20-character text comes back unchanged;
   a 60-character sentence comes back at most 48 characters long, cut after the last whole word
   that fits, with trailing spaces and `,.;:·` removed, ending in "…"; a single 60-character word
-  comes back as its first 47 characters and "…".
+  comes back as its first 47 characters and "…". For `workLine`: a meeting titled with 60
+  characters gives a line holding `MenuText.oneLine(title, limit: 32)` and ending in
+  "step 4 of 4" (decision 7).
 - [ ] **Step 2: Run them to see them fail.** `swift test --package-path Packages/MuninnCore --filter MenuTextTests` → fails to compile.
-- [ ] **Step 3: Implement `oneLine`**, then the menu, top to bottom (decisions 5 and 11):
+- [ ] **Step 3: Implement `oneLine`** and the work line's cut title, then the menu, top to bottom
+  (decisions 7 and 13):
   - Status block, each line when it applies, then a divider when any did: while recording, a line
     of its own view observing `recorder.metrics` ("Starting…", "Finishing…", or "Recording ·
-    12:04" / "Paused · 12:04" with `RecordingPillView.format`); the work line; the attention line
+    12:04" / "Paused · 12:04" with `Timestamp.format`); the work line; the attention line
     (a button that opens the Needs attention list, as today); "Sign in again to \(account)…" per
     account that needs it (`model.showSettings(.accounts)`); each notice as a button titled
     `MenuText.oneLine(problem.title)` that calls `model.showInActivity(problem)`, then "Dismiss".
   - Record items by state (amendment 4): idle, "Record call in <app>" per active call, then "Record
-    a conversation…" with the Record shortcut; offering, "Record call in <app>" with the Record
+    a conversation" with the Record shortcut; offering, "Record call in <app>" with the Record
     shortcut, then "Not this one"; the all-audio question, "Record all audio (can't isolate
     <app>)" and "Cancel"; recording, "Flag this moment", "Pause" or "Resume", "Stop recording" (no
-    longer the "Recording"/"Paused" text, which moved to the status block).
+    longer the "Recording"/"Paused" text, which moved to the status block). As today, while
+    starting only "Stop recording" shows, and while finishing it is disabled.
   - "Show live transcript", only while recording.
   - "Recent" and the five newest meetings, each titled `"\(MenuText.oneLine(title, limit: 40)) · \(sidebarTime)"`
     with its status dot as the item's image: a non-template 8 pt `circle.fill` in the accent for
@@ -390,8 +459,9 @@ which this plan reuses.
   - "Open Meetings" ⌘O, "Activity", "Settings…" ⌘,, "Quit Muninn" ⌘Q.
 
   The Record shortcut shows as the item's key equivalent: a `KeyboardShortcut?` built from
-  `Settings.recordHotkey` (a letter or digit as itself, lowercased; F1–F12 as the
-  `NSF1FunctionKey`… characters; modifiers mapped to `EventModifiers`), nil for anything else.
+  `recorder.recordHotkeyHint` (nil hides it, decision 2): a letter or digit as
+  `HotkeyLabel.key` types it, lowercased; F1–F12 as the `NSF1FunctionKey`… characters; modifiers
+  mapped to `EventModifiers`; nil for anything else.
 - [ ] **Step 4: Run the suite and build.** `swift test --package-path Packages/MuninnCore` → all
   pass; build the app → succeeds.
 - [ ] **Step 5: Commit.** `Lead the menu bar menu with what Muninn is doing`
@@ -408,38 +478,44 @@ which this plan reuses.
   `RememberedPosition(file: model.paths.pillFile)`)
 
 **Interfaces:**
-- Consumes: `PanelPlacement`, `ScreenArea`, `RememberedPosition`, `MuninnPaths.pillFile`,
-  `RecordingController.recordHotkey`.
+- Consumes: `PanelPlacement`, `ScreenArea` (its auxiliary-area init), `RememberedPosition`,
+  `MuninnPaths.pillFile`, `RecordingController.recordHotkeyHint`, `HotkeyLabel`,
+  `Timestamp.format`.
 - Produces: `PanelHost.init(rootView:movableByBackground:resetsOnHide:place: @escaping (NSSize) -> NSPoint, onUserMove: ((NSPoint) -> Void)? = nil)`.
 
 - [ ] **Step 1: Placement.** `PanelHost` asks `place` for the top-left each time it is first placed,
   and reports the top-left after a move it didn't make itself (`NSWindow.didMoveNotification`,
-  debounced 0.5 s with `Debouncer`). `ScreenArea` is built from each `NSScreen`: `frame`,
-  `visibleFrame`, and `besideNotch` from `auxiliaryTopLeftArea` and `auxiliaryTopRightArea`, each
-  offset by `frame.origin` when it doesn't already lie inside `frame`.
-  - Call prompt: the icon is the frame of the visible window in `NSApp.windows` whose class name is
-    `NSStatusBarWindow`; `PanelPlacement.belowIcon` when it gives a point, otherwise
-    `PanelPlacement.topRight` on the pointer's screen (decision 6).
+  debounced 0.5 s with `Debouncer`). On `show()`, a panel already placed whose frame no longer
+  fits wholly on a connected screen (`PanelPlacement.restored` of its current top-left is nil) is
+  placed again (decision 9). Each `NSScreen` becomes a `ScreenArea` through its auxiliary-area
+  init (`frame`, `visibleFrame`, `auxiliaryTopLeftArea`, `auxiliaryTopRightArea`).
+  - Call prompt: the icon is the frame of a visible window in `NSApp.windows` whose class name is
+    `NSStatusBarWindow`, the one on the pointer's screen, else the one on `NSScreen.main`;
+    `PanelPlacement.belowIcon` when it gives a point, otherwise `PanelPlacement.topRight` on the
+    pointer's screen (decision 8).
   - Pill: `PanelPlacement.restored(position.load(), …)`, otherwise `PanelPlacement.topCentre` on the
-    pointer's screen; `onUserMove` saves to the `RememberedPosition` (decision 7).
+    pointer's screen; `onUserMove` saves to the `RememberedPosition` (decision 9).
 - [ ] **Step 2: Call prompt.** On glass (`.glassEffect(.regular, in: RoundedRectangle(cornerRadius: Radius.panel))`),
   no red anywhere:
   - offering: the calling app's icon (32 pt, from its bundle identifier; `phone` in secondary text
     when there is none), "Call in <app>", "Record this call?", and "Muninn records your microphone
-    and <app>'s audio."; Record (prominent, accent) and Not this one; beside them the Record
-    shortcut's symbols in secondary text, labelled "Record shortcut <symbols>" for accessibility;
+    and <app>'s audio."; Record (prominent, accent) and Not this one; beside them, when
+    `recordHotkeyHint` is set, its `HotkeyLabel.symbols` in secondary text, labelled
+    "Record shortcut, \(HotkeyLabel.spoken)" for accessibility;
   - the all-audio question: `exclamationmark.triangle.fill` in the attention fill, "Can't isolate
     <app>'s audio", "Record all system audio instead?", "Every sound this Mac plays is recorded,
     including notifications."; Record all audio and Cancel;
   - a notice: as today.
 - [ ] **Step 3: Recording pill.** On glass (`.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))`).
   One row: the recording dot (`Theme.recording`, dimmed while paused; accessibility "Recording" or
-  "Paused"); while starting, a small spinner and "Starting…"; otherwise the elapsed time, "Paused"
+  "Paused"); while starting, a small spinner, "Starting…" and stop only, as today; otherwise the
+  elapsed time (`Timestamp.format`, which replaces `RecordingPillView.format`), "Paused"
   in secondary text while paused, your level and (not for a conversation) the call's, each meter
   labelled "Your level" / "Call level" with the value "\(percent) percent", filled with
   `Theme.accent`; flag (`flag.fill`, the count beside it, label "Flag this moment"); pause or
   resume (`pause.fill` / `play.fill`, "Pause recording" / "Resume recording"); stop (`stop.fill`
-  in `Theme.recording`, "Stop recording"). The warning icon with its tooltip goes: every
+  in `Theme.recording`, "Stop recording", disabled while finishing). The warning icon with its
+  tooltip goes: every
   interruption (today's `helpText` sentences) and the call-audio warning are lines under the row
   in `Theme.attentionText` on a `Theme.contentBackground` chip, wrapping, never truncated.
 - [ ] **Step 4: Build** the app → succeeds.
@@ -452,11 +528,13 @@ which this plan reuses.
 **Files:**
 - Modify: `docs/setup.md` (section 3, Permissions)
 - Modify: `CHANGELOG.md` (`## [Unreleased]`)
+- Modify: this plan's and the spec's `**Status:**` lines
 
 - [ ] **Step 1: Update `docs/setup.md` section 3.** The Notifications row: asked the first time
   Muninn has a recap ready or a meeting needs you, not at launch. The paragraph on Settings >
   Permissions: four permissions, the state of Microphone and Notifications, what macOS asks and
   what a denial looks like for System Audio Recording and Local Network, a button to each pane.
+  "Record a conversation…" becomes "Record a conversation".
 - [ ] **Step 2: Add CHANGELOG entries.** `### Added`: a Record shortcut, Control-Option-Command-R
   by default, that records the call Muninn offers or starts a conversation. `### Changed`: choose
   watched apps from a list and set shortcuts by typing them; the model pickers say which is fast
@@ -470,7 +548,10 @@ which this plan reuses.
   `accessibilityLabel` (`rg -n 'Image\(systemName' <those files>`, then read each hit);
   `rg -n '[🚩⚠]' Muninn` finds nothing; every role-coloured text sits on `Theme.contentBackground`;
   `swift test --package-path Packages/MuninnCore --filter PaletteTests` passes.
-- [ ] **Step 4: Commit.** `Document the recording surfaces and record them in the changelog`
+- [ ] **Step 4: Status lines.** This plan: `Implemented — PR #12 (predicted)`. The spec stays
+  `In progress` (increment 3 sets Implemented); its Status line names this increment as
+  "the second as PR #12 (predicted)".
+- [ ] **Step 5: Commit.** `Document the recording surfaces and record them in the changelog`
 
 ## Check by hand (for the PR; the owner runs these, acceptance 8)
 
@@ -479,18 +560,21 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
 
 1. Recording settings: add an app with Add app…, add it again ("Already in the list"), remove one;
    an uninstalled default shows "Not installed". The model pickers show the new names.
-2. Click Record's recorder and press ⌃⌥⌘R: nothing starts and the recorder keeps listening. Press
-   ⌃⌥⌘F → "⌃⌥⌘F is already the flag shortcut"; ⇧A → "Add control, option or command"; ⌃⌥⌘G →
-   saved. Esc cancels; switching to another app ends listening and ⌃⌥⌘G works again.
+2. Click Record's recorder and press ⌃⌥⌘R: nothing starts; the recorder stops listening and still
+   shows ⌃⌥⌘R. Click it again: ⌃⌥⌘F → "⌃⌥⌘F is already the flag shortcut"; ⌘Q → "Add control or
+   option" and Muninn doesn't quit; ⌃⌥⌘G → saved. Click it, then click into the Meetings window
+   and type: listening has ended and nothing was saved. Esc cancels. With an AZERTY layout, the
+   key labelled A shows as A. Afterwards ⌃⌥⌘G works from any app.
 3. With ⌃⌥⌘G as Record: idle → a conversation starts; press again while it records → nothing; stop
    it. A call offered → the press records it. Decline a call, press → a conversation starts, not
    the call. During the all-audio question → nothing (acceptance 9).
 4. With the call prompt showing, type Return in the call app's chat: nothing starts (acceptance 9).
 5. The call prompt shows under Muninn's menu bar icon; with the icon hidden behind the notch or by
-   a menu bar manager, at the top right of the screen with the pointer; on a second display, on
-   that display.
+   a menu bar manager, at the top right of the screen with the pointer, never under the notch; on
+   a second display, on that display.
 6. The pill: pause, resume ("Paused" shows), flag (the count goes up); drag it, quit, relaunch,
-   record → same place; with that display disconnected → top centre.
+   record → same place. Drag it to an external display, stop, unplug the display, record again
+   without relaunching → top centre.
 7. The menu: while recording, "Recording · <time>"; while processing, the step; "1 meeting needs
    attention" opens the list; a long notice stays one line and opens Activity; Recent lists five
    meetings with time and dot; Show live transcript only while recording; ⌘O, ⌘, and ⌘Q work and
