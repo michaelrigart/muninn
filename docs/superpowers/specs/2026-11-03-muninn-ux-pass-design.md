@@ -97,21 +97,22 @@ sections below point to them.
    Test; Claude only on Test, so opening Settings sends nothing to Anthropic. A check asks the server
    for its models (Ollama's `/api/tags`, an OpenAI-compatible server's `/v1/models`, Anthropic's
    `/v1/models` with the saved key). The card then says:
-   - "Connected · <model>" when the server answers and lists the card's model; otherwise the problem
-     Muninn already shows for that cause ("Ollama isn't running on This Mac", "The model <name>
-     isn't installed", "The Network Mac can't be reached"), or "No address set";
+   - "Connected · <model>" when the server answers and lists the card's model (a name without a tag,
+     such as `llama3`, matches `llama3:latest`); otherwise the title of the problem Muninn already
+     has for that cause ("Ollama isn't running on This Mac", "The model <name> isn't installed",
+     "The Network Mac can't be reached"), or "No address set";
    - for Claude before Test: "Key saved", "No key saved", or "Muninn couldn't read its saved key"
      when the Keychain read fails (today Settings counts that as no key); after Test: "Key saved ·
      reachable", or "Claude didn't accept the API key" and the other translated problems.
 
-   The pane's checks write nothing to the Activity log: they show a state, they don't report an
-   event.
-4. **The Record shortcut by recording state.** ⌃⌥⌘R does what the menu bar's first record item
-   does, and the menu shows the shortcut on that item:
+   The status is one line on the card, not a problem card: those problems' explanations speak of
+   a meeting's recap. The card offers only Test and its own fields, no "Show in Activity", and the
+   pane's checks write nothing to the Activity log: they show a state, they don't report an event.
+4. **The Record shortcut by recording state.**
    - a call offered (the call prompt asking): records that call;
-   - idle while a watched app is in a call (one the owner declined, say): records the call that
-     started last, as its "Record call in <app>" item does;
-   - idle with no call: starts a conversation;
+   - idle, whether or not a watched app is in a call: starts a conversation, as "Record a
+     conversation…" does. A call the owner declined is recorded only through its own "Record call
+     in <app>" item in the menu, so a keypress never undoes "Not this one";
    - the all-audio question showing, or a recording starting, running or finishing: nothing. That
      question needs an explicit answer, and a stray press must never end a recording.
 
@@ -123,8 +124,9 @@ sections below point to them.
    tab, and replaces the toolbar's own ⌘F. Regenerate ⌘R uses the engine Try again uses (the
    meeting's requested engine, else the default), and its title names it ("Regenerate with Claude").
 6. **The call prompt's place.** It sits below Muninn's menu bar icon when Muninn can find the
-   icon's window; otherwise it keeps today's place, the top-right corner of the screen with the
-   pointer.
+   icon's window and that window lies on a screen (not hidden behind the notch or pushed off by a
+   menu bar manager), kept inside that screen; otherwise it keeps today's place, the top-right
+   corner of the screen with the pointer.
 7. **Model names.** The pickers show "Parakeet v3 — fast", "Parakeet Ultra" and "Whisper large v3
    turbo — most accurate": Muninn has no measurement to give Parakeet Ultra a trait.
 8. **Three increments.** Pull request 3 is too large to review as one pull request, so it is
@@ -447,7 +449,8 @@ each pane sized to its content.
 ### Menu bar menu
 
 A status block first (recording with elapsed time, or the current processing work with its step,
-or "1 meeting needs attention"); then Record a conversation (with its shortcut), Show live
+or "1 meeting needs attention"); then "Record call in <app>" for each watched call in progress and
+Record a conversation (with its shortcut; amendment 4), Show live
 transcript (only while recording); Recent (five meetings with time and status dot); Open
 Meetings ⌘O, Activity, Settings… ⌘,, Quit Muninn ⌘Q. Notices longer than one line open the
 Activity window instead of widening the menu.
