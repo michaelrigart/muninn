@@ -198,10 +198,12 @@ over a VPN, while `http://100.x.x.x` or `http://my-mac.tailnet.ts.net` does not.
 Network Mac needs an HTTPS front end.
 
 The card's status line shows whether the Network Mac answers, and its Test button checks it
-again. Muninn checks This Mac and the Network Mac when the pane opens and whenever you change
-their settings; Claude is checked only when you press its Test. The check is
-`GET <Base URL>/api/tags` (2 second timeout, must return 2xx), and the app runs the same check
-whenever it picks an engine. Check by hand first:
+again. Muninn checks This Mac and the Network Mac when the Engines pane opens and whenever you
+change their settings; Claude is checked only when you press its Test. The card's check asks the
+server for its model list (`GET <Base URL>/api/tags` for Ollama, `/v1/models` for an OpenAI
+compatible server) within 5 seconds, and reads "Connected · <model>" only when the configured
+model is on the list. Separately, whenever the app picks an engine it asks the same URL with a
+2 second timeout and wants a 2xx; it does not look at the model. Check by hand first:
 
 ```sh
 curl -s http://<network-mac-host>:11434/api/tags

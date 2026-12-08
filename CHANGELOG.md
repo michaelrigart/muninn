@@ -13,7 +13,8 @@ whether it is compatible with the one before. Each section says what changed.
   audio, instead of being deleted.
 - Settings is a sidebar window, and its Dictionary pane is now called Vocabulary.
 - Each engine is a card with its status and a Test button. This Mac and the Network Mac are
-  checked as you open Settings; Claude is checked only when you test it.
+  checked when the Engines pane opens and when their settings change; Claude is checked only
+  when you test it.
 - Each Microsoft account is a card with its own status and problems.
 - A setting that fails to save shows its problem next to the field and keeps what you typed.
 
