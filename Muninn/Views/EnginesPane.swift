@@ -164,9 +164,7 @@ private struct EngineCard: View {
                     .padding(.top, Space.s)
             }
         }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.contentBackground, in: RoundedRectangle(cornerRadius: Radius.card))
+        .settingsCard()
     }
 
     private var header: some View {
@@ -228,13 +226,13 @@ private struct EngineCard: View {
         if let path = endpointPath {
             let endpoint = model.settings[keyPath: path]
             VStack(alignment: .leading, spacing: Space.s) {
-                EngineRow("Model") {
+                SettingsRow("Model") {
                     DebouncedText("Model", value: endpoint.model) { text in
                         set(path, \.model, text)
                     }
                 }
                 if engine == .studio {
-                    EngineRow("Base URL") {
+                    SettingsRow("Base URL") {
                         DebouncedText(
                             "Base URL", value: endpoint.baseURL, prompt: "http://my-mac.local:11434", validate: SettingsValidation.baseURL
                         ) { text in
@@ -246,12 +244,12 @@ private struct EngineCard: View {
             }
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
-                EngineRow("Model") {
+                SettingsRow("Model") {
                     DebouncedText("Model", value: model.settings.claudeModel) { text in
                         model.updateSettingsFromField { $0.claudeModel = text.trimmingCharacters(in: .whitespacesAndNewlines) }
                     }
                 }
-                EngineRow("API key") {
+                SettingsRow("API key") {
                     HStack(spacing: Space.s) {
                         SecureField("API key", text: $apiKey, prompt: Text(model.claudeKeyPresent ? "Replace the saved key" : "sk-ant-…"))
                             .onSubmit(save)
@@ -275,7 +273,7 @@ private struct EngineCard: View {
         if let path = endpointPath {
             let endpoint = model.settings[keyPath: path]
             VStack(alignment: .leading, spacing: Space.s) {
-                EngineRow("API") {
+                SettingsRow("API") {
                     Picker("API", selection: model.settingsBinding(path.appending(path: \.api))) {
                         Text("Ollama").tag(EndpointAPI.ollama)
                         Text("OpenAI compatible").tag(EndpointAPI.openAICompatible)
@@ -283,14 +281,14 @@ private struct EngineCard: View {
                 }
                 SettingsHelp("Ollama, or a server that speaks the OpenAI API.")
                 if engine == .macbook {
-                    EngineRow("Base URL") {
+                    SettingsRow("Base URL") {
                         DebouncedText("Base URL", value: endpoint.baseURL, validate: SettingsValidation.baseURL) { text in
                             set(path, \.baseURL, text)
                         }
                     }
                     SettingsHelp("Where the model server listens; Ollama's is http://127.0.0.1:11434.")
                 }
-                EngineRow("Keep alive") {
+                SettingsRow("Keep alive") {
                     DebouncedText("Keep alive", value: endpoint.keepAlive) { text in
                         set(path, \.keepAlive, text)
                     }
@@ -300,7 +298,7 @@ private struct EngineCard: View {
         } else {
             let effort = model.settings.claudeEffort
             VStack(alignment: .leading, spacing: Space.s) {
-                EngineRow("Effort") {
+                SettingsRow("Effort") {
                     Picker("Effort", selection: model.settingsBinding(\.claudeEffort)) {
                         ForEach(Self.efforts.contains(effort) ? Self.efforts : Self.efforts + [effort], id: \.self) { Text($0) }
                     }
@@ -344,28 +342,6 @@ private struct EngineCard: View {
             model.refreshClaudeKey()
         } catch {
             issue = .keychainWrite(error, area: .engines, activity: model.activity, retry: remove)
-        }
-    }
-}
-
-/// A field's visible label beside its input, whose own label is hidden.
-private struct EngineRow<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        LabeledContent {
-            content
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            Text(title)
-                .frame(minWidth: 80, alignment: .leading)
         }
     }
 }

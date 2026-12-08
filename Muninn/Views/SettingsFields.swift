@@ -347,3 +347,34 @@ struct SettingsHelp: View {
             .foregroundStyle(Theme.secondaryText)
     }
 }
+
+extension View {
+    /// A Settings card: the content on the content background, with the card's corners and padding.
+    func settingsCard() -> some View {
+        padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.contentBackground, in: RoundedRectangle(cornerRadius: Radius.card))
+    }
+}
+
+/// A field's visible label beside its input, whose own label is hidden.
+struct SettingsRow<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        LabeledContent {
+            content
+                .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Text(title)
+                .frame(minWidth: 80, alignment: .leading)
+        }
+    }
+}
