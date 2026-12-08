@@ -217,7 +217,6 @@ struct DebouncedText: View {
             failure = nil
             return nil
         }
-        failure = nil
         if let message = validate(text) {
             error = message
             return nil
@@ -232,6 +231,7 @@ struct DebouncedText: View {
             failure = problem
             return problem
         }
+        failure = nil
         return nil
     }
 }
@@ -263,7 +263,7 @@ struct ClientDomainsEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             rowEditors
                 .failedSaveOutline(failure != nil)
             if let failure {
