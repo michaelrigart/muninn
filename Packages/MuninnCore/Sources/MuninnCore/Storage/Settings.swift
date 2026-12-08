@@ -165,7 +165,7 @@ public struct Settings: Codable, Equatable, Sendable {
         dictionary: [String],
         watchList: [String],
         flagHotkey: Hotkey,
-        recordHotkey: Hotkey = Hotkey(key: "R", modifiers: ["control", "option", "command"]),
+        recordHotkey: Hotkey = Settings.defaultRecordHotkey,
         showPill: Bool,
         liveModel: String,
         finalModel: String,
@@ -204,6 +204,8 @@ public struct Settings: Codable, Equatable, Sendable {
         !vaultPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    public static let defaultRecordHotkey = Hotkey(key: "R", modifiers: ["control", "option", "command"])
+
     public static let defaults = Settings(
         defaultEngine: .macbook,
         macbook: EngineEndpoint(api: .ollama, baseURL: "http://127.0.0.1:11434", model: "qwen3:8b", keepAlive: "0"),
@@ -228,7 +230,7 @@ public struct Settings: Codable, Equatable, Sendable {
             "com.apple.Safari", "org.mozilla.firefox", "com.microsoft.edgemac", "company.thebrowser.Browser",
         ],
         flagHotkey: Hotkey(key: "F", modifiers: ["control", "option", "command"]),
-        recordHotkey: Hotkey(key: "R", modifiers: ["control", "option", "command"]),
+        recordHotkey: defaultRecordHotkey,
         showPill: true,
         liveModel: "parakeet-v3",
         finalModel: "parakeet-v3",
