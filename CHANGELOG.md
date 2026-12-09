@@ -33,6 +33,7 @@ whether it is compatible with the one before. Each section says what changed.
 - The sign-in sheet says when its code expires and confirms the copy.
 - VoiceOver reads the player's speed, mix and times, the meeting list's counts and progress, and
   the attendees left out of the header.
+- Meeting titles, times and clients cut short in the list show in full on hover.
 
 ### Fixed
 
