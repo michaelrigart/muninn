@@ -107,7 +107,7 @@ public enum HotkeyLabel {
         let status = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
             UCKeyTranslate(
                 layout, keyCode, UInt16(kUCKeyActionDisplay), command ? (UInt32(cmdKey) >> 8) & 0xFF : 0, UInt32(LMGetKbdType()),
-                OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, characters.count, &length, &characters
+                OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, characters.count, &length, &characters
             )
         }
         guard status == noErr, length > 0 else { return nil }
