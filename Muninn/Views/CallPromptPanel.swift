@@ -62,18 +62,10 @@ enum Screens {
         pointerScreen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
-    /// Muninn's menu bar icon: its visible status bar window on the pointer's screen, else on the main screen.
-    static var menuBarIcon: CGRect? {
-        let icons = NSApp.windows
+    static var statusItemFrames: [CGRect] {
+        NSApp.windows
             .filter { $0.isVisible && String(describing: type(of: $0)) == "NSStatusBarWindow" }
             .map(\.frame)
-        for screen in [pointerScreen, NSScreen.main].compactMap({ $0 }) {
-            let inMenuBar = icons.first {
-                screen.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) && $0.minY >= screen.visibleFrame.maxY - 1
-            }
-            if let icon = inMenuBar { return icon }
-        }
-        return nil
     }
 }
 
@@ -192,8 +184,10 @@ final class CallPromptPanel {
             movableByBackground: false,
             resetsOnHide: true
         ) { size in
-            let areas = Screens.areas
-            if let icon = Screens.menuBarIcon, let point = PanelPlacement.belowIcon(icon, size: size, screens: areas) {
+            if let point = PanelPlacement.belowMenuBarIcon(
+                Screens.statusItemFrames, size: size, screens: Screens.areas,
+                pointerScreen: Screens.pointerScreen.map(ScreenArea.init), mainScreen: NSScreen.main.map(ScreenArea.init)
+            ) {
                 return point
             }
             return PanelPlacement.topRight(size: size, in: Screens.pointerVisibleFrame)

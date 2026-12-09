@@ -107,6 +107,34 @@ import Testing
         let icon = CGRect(x: 1200, y: 880, width: 24, height: 20)
         #expect(PanelPlacement.belowIcon(icon, size: size, screens: [plain]) == CGPoint(x: 1042, y: 867))
     }
+
+    private let behindNotch = CGRect(x: 700, y: 950, width: 24, height: 32)
+    private let besideNotchIcon = CGRect(x: 1200, y: 950, width: 24, height: 32)
+    private let onSecond = CGRect(x: 2900, y: 1055, width: 24, height: 25)
+
+    @Test func belowMenuBarIconSkipsAnIconBehindTheNotchOfThePointersScreen() {
+        let point = PanelPlacement.belowMenuBarIcon(
+            [behindNotch, onSecond], size: size, screens: [notched, second], pointerScreen: notched, mainScreen: second
+        )
+        #expect(point == PanelPlacement.belowIcon(onSecond, size: size, screens: [second]))
+        #expect(point?.y == 1047)
+    }
+
+    @Test func belowMenuBarIconPrefersTheIconOnThePointersScreen() {
+        let point = PanelPlacement.belowMenuBarIcon(
+            [onSecond, besideNotchIcon], size: size, screens: [notched, second], pointerScreen: notched, mainScreen: second
+        )
+        #expect(point == CGPoint(x: 1042, y: 942))
+    }
+
+    @Test func belowMenuBarIconIsNilWithoutAUsableIcon() {
+        #expect(PanelPlacement.belowMenuBarIcon(
+            [behindNotch], size: size, screens: [notched], pointerScreen: notched, mainScreen: notched
+        ) == nil)
+        #expect(PanelPlacement.belowMenuBarIcon(
+            [], size: size, screens: [notched], pointerScreen: notched, mainScreen: nil
+        ) == nil)
+    }
 }
 
 @Suite struct RememberedPositionTests {

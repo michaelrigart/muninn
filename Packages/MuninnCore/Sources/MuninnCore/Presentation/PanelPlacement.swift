@@ -39,6 +39,19 @@ public enum PanelPlacement {
         return CGPoint(x: x, y: min(icon.minY, visible.maxY) - margin)
     }
 
+    /// The panel's top-left under the first of `icons` that sits in the menu bar of the pointer's screen, else of the main
+    /// screen; nil when none does.
+    public static func belowMenuBarIcon(
+        _ icons: [CGRect], size: CGSize, screens: [ScreenArea], pointerScreen: ScreenArea?, mainScreen: ScreenArea?
+    ) -> CGPoint? {
+        for screen in [pointerScreen, mainScreen].compactMap({ $0 }) {
+            for icon in icons {
+                if let point = belowIcon(icon, size: size, screens: [screen]) { return point }
+            }
+        }
+        return nil
+    }
+
     public static func topRight(size: CGSize, in visible: CGRect) -> CGPoint {
         CGPoint(x: visible.maxX - size.width - cornerInset, y: visible.maxY - cornerInset)
     }
