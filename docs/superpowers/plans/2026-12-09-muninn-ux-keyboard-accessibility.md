@@ -53,18 +53,21 @@ on it). Increment 1, PR #11, merged.
    matches the "Filed in Obsidian" card. The toolbar button's accessibility label becomes "File in
    Obsidian" too (Task 4). "Move to Trash…" keeps its ellipsis: the spec writes it so, and it asks
    before it acts.
-2. **No key gating for text.** AppKit hands a space and ⌘⌫ to an editable text view (a SwiftUI
-   `TextField`'s field editor included), and a space to a focused button, before it tries the main
-   menu's key equivalents. A spike on the macOS 27.2 SDK confirmed it: with an editable text view
-   or a `TextField` first responder, a Space and a ⌘⌫ menu item did not fire and the text changed;
+2. **Space needs no gating; ⌘⌫ does.** Space: AppKit hands a space to an editable text view (a
+   SwiftUI `TextField`'s field editor included) and to a focused button before it tries the main
+   menu's key equivalents. Real key events confirmed it on the macOS 27.2 SDK: with an editable
+   text view or a `TextField` first responder, the Space item did not fire and a space was typed;
    with a focused `NSButton`, Space pressed the button and the menu item did not fire; with no
-   first responder, the Space item fired; ⌘E and ⌘F fired from inside a text view. So the menu
-   items carry Space and ⌘⌫ as plain key equivalents and amendment 5 holds without a check of the
-   first responder. `PlaybackKeys` stays as it is: it still takes Space first wherever it does
-   today, so a press never toggles twice. Where it doesn't (a popover, a focused control that
-   ignores Space), the menu item plays or pauses, as the spec's "when no text field has focus"
-   allows; like `PlaybackKeys`, it ignores a held key's repeats. Acceptance 9 stays a check by
-   hand.
+   first responder, the Space item fired; ⌘E and ⌘F fired from inside a text view. So the Space
+   item is a plain key equivalent. `PlaybackKeys` stays as it is: it still takes Space first
+   wherever it does today, so a press never toggles twice. Where it doesn't (a popover, a focused
+   control that ignores Space), the menu item plays or pauses, as the spec's "when no text field
+   has focus" allows; like `PlaybackKeys`, it ignores a held key's repeats. ⌘⌫: the main menu takes
+   it before an editable text view, so `TextEditingKeys` (a local key-down monitor installed at
+   launch) sends ⌘⌫ to the window when an editable text view is first responder, and amendment 5
+   holds. The first spike's ⌘⌫ result came from synthetic events posted with `NSApp.postEvent`,
+   which never refreshed the menu's items, so the item was disabled; real key events showed the
+   menu wins. Acceptance 9 stays a check by hand.
 3. **The menu acts on the meeting the Meetings window shows,** only while that window is key and no
    sheet covers it. `MeetingDetail` publishes `MeetingMenuActions` with `.focusedSceneValue`, and
    publishes nil while the Email recap sheet shows, so the menu is disabled with the Activity
@@ -104,7 +107,8 @@ on it). Increment 1, PR #11, merged.
 ## Review focus
 
 1. A space and ⌘⌫ typed into a recap field, the find bar, the Email recap sheet or a token's popover
-   type or delete, and never play, pause or open Move to Trash (decision 2; check by hand 2).
+   type or delete, and never play, pause or open Move to Trash (decision 2, with `TextEditingKeys`
+   for ⌘⌫; check by hand 2).
 2. The menu never acts on another window's content or under a sheet (decision 3; check by hand 4).
 3. Find from the Recap tab lands in the Transcript tab's find bar (decision 5; check by hand 3).
 4. Task 4 and Task 3's accessibility changes alter nothing but what assistive technology reads,
