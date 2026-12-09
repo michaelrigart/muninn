@@ -66,15 +66,17 @@ public enum HotkeyLabel {
         return typed
     }
 
-    /// The stored name of the key at `keyCode` when a recorder may take it: a letter, a digit or F1 to F12, or a key
-    /// that types a letter on `layout`. Nil for any other key.
+    /// The stored name of the key at `keyCode` when a recorder may take it: a digit or F1 to F12, or a key that types
+    /// a letter on `layout` (a letter position with no printable layout data counts as its US letter). Nil for any
+    /// other key.
     public static func recordableKey(forKeyCode keyCode: Int, layout: TISInputSource? = nil) -> String? {
         guard let stored = HotkeyParser.key(forKeyCode: keyCode) else { return nil }
-        if isDigitOrFunctionKey(stored) || (stored.count == 1 && stored.first?.isLetter == true) { return stored }
+        if isDigitOrFunctionKey(stored) { return stored }
+        let isLetterPosition = stored.count == 1 && stored.first?.isLetter == true
         guard let source = layout ?? TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let typed = typed(keyCode: UInt16(keyCode), layout: source),
-              typed.count == 1, typed.first?.isLetter == true
-        else { return nil }
+              let typed = typed(keyCode: UInt16(keyCode), layout: source)
+        else { return isLetterPosition ? stored : nil }
+        guard typed.count == 1, typed.first?.isLetter == true else { return nil }
         return stored
     }
 

@@ -488,6 +488,17 @@ func aRecorderTakesLettersAndFunctionKeysOnEveryLayout(id: String) throws {
     #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_Return, layout: layout) == nil)
 }
 
+@MainActor @Test func aRecorderRefusesALetterPositionThatTypesPunctuationOnTheLayout() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_M, layout: french) == nil)
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Q, layout: french) == "Q")
+}
+
+@MainActor @Test func aRecorderTakesTheMLetterPositionOnTheUSLayout() throws {
+    let us = try #require(keyboardLayout("com.apple.keylayout.US"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_M, layout: us) == "M")
+}
+
 @Test func hotkeyParserRegistersAPunctuationPositionByItsStoredName() {
     #expect(HotkeyParser.carbon(Hotkey(key: "Semicolon", modifiers: ["command"]))?.keyCode == UInt32(kVK_ANSI_Semicolon))
     #expect(HotkeyParser.key(forKeyCode: kVK_ANSI_Semicolon) == "Semicolon")
