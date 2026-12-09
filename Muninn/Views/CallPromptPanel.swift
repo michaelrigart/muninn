@@ -258,12 +258,12 @@ struct CallPromptView: View {
     }
 
     private func header(_ icon: some View, _ title: String, _ question: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: Space.s + 2) {
+        HStack(alignment: .top, spacing: Space.s) {
             icon
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(title).font(.headline)
+                Text(title).font(Theme.interface.weight(.semibold))
                 Text(question)
-                    .font(.callout)
+                    .font(Theme.interface)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(detail)
                     .font(Theme.meta)
