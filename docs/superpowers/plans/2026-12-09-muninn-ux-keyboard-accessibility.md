@@ -57,10 +57,14 @@ on it). Increment 1, PR #11, merged.
    `TextField`'s field editor included), and a space to a focused button, before it tries the main
    menu's key equivalents. A spike on the macOS 27.2 SDK confirmed it: with an editable text view
    or a `TextField` first responder, a Space and a ⌘⌫ menu item did not fire and the text changed;
-   with no first responder, the Space item fired; ⌘E and ⌘F fired from inside a text view. So the
-   menu items carry Space and ⌘⌫ as plain key equivalents and amendment 5 holds without a check of
-   the first responder. `PlaybackKeys` stays as it is: it still takes Space first wherever it does
-   today, so a press never toggles twice. Acceptance 9 stays a check by hand.
+   with a focused `NSButton`, Space pressed the button and the menu item did not fire; with no
+   first responder, the Space item fired; ⌘E and ⌘F fired from inside a text view. So the menu
+   items carry Space and ⌘⌫ as plain key equivalents and amendment 5 holds without a check of the
+   first responder. `PlaybackKeys` stays as it is: it still takes Space first wherever it does
+   today, so a press never toggles twice. Where it doesn't (a popover, a focused control that
+   ignores Space), the menu item plays or pauses, as the spec's "when no text field has focus"
+   allows; like `PlaybackKeys`, it ignores a held key's repeats. Acceptance 9 stays a check by
+   hand.
 3. **The menu acts on the meeting the Meetings window shows,** only while that window is key and no
    sheet covers it. `MeetingDetail` publishes `MeetingMenuActions` with `.focusedSceneValue`, and
    publishes nil while the Email recap sheet shows, so the menu is disabled with the Activity
@@ -73,7 +77,8 @@ on it). Increment 1, PR #11, merged.
 5. **Find** switches to the Transcript tab and opens its find bar once the text view is in its
    window (`TranscriptController.requestFind()`, carried out on attach or layout like a pending
    reveal). The toolbar's Search button loses its own ⌘F (amendment 5) and calls `requestFind()`
-   too. "There's no transcript yet" becomes `MeetingCommand.find`'s reason, shared by both.
+   too. "There's no transcript yet" becomes `MeetingCommand.find`'s reason, shared by the menu,
+   Search and Copy all.
 6. **The code's expiry** reads "The code expires in 15 minutes", rounded to the nearest minute;
    "in 1 minute"; "in less than a minute" under 60 s; "The code has expired" at or past zero. It is
    counted from when Muninn received the code, refreshed every second, and the rule is
@@ -188,11 +193,12 @@ on it). Increment 1, PR #11, merged.
 
 - [ ] **Step 1: `TranscriptController.requestFind()`.** It records a pending find and carries it out
   at once when the text view is attached and in a window; otherwise `attach(_:layout:)` and
-  `viewDidLayout()` carry it out (extend `viewDidLayout`'s guard). Carrying it out calls today's
-  `showFind()` body. The toolbar's Search button calls `requestFind()`, drops
-  `.keyboardShortcut("f")`, and takes its disabled reason from
-  `MeetingCommands.disabledReason(.find, context)` with `hasTranscript` passed into
-  `commandContext` (the toolbar's `context` gains `hasTranscript: hasTranscript`).
+  `viewDidLayout()` carry it out (extend `viewDidLayout`'s guard; `attach` runs in `makeNSView`,
+  before the view is in a window). Carrying it out calls today's `showFind()` body. The toolbar's
+  Search button calls `requestFind()` and drops `.keyboardShortcut("f")`. Search and Copy all take
+  their disabled reason from `MeetingCommands.disabledReason(.find, context)`, with `hasTranscript`
+  passed into `commandContext` (the toolbar's `context` gains `hasTranscript: hasTranscript`), so
+  the "There's no transcript yet" literal leaves the toolbar.
 - [ ] **Step 2: `MeetingMenuActions` and the menu** in `MeetingMenu.swift`. In `MeetingsCommands`
   (`MuninnApp.swift`) add `CommandMenu("Meeting")`, reading `@FocusedValue(\.meetingMenu)`:
   - `actions?.regenerateTitle ?? "Regenerate"`, `.keyboardShortcut("r")`;
@@ -213,7 +219,11 @@ on it). Increment 1, PR #11, merged.
     `model.regenerate(meeting.id, engine: engine)`;
   - emailRecap: reason `.emailRecap`, sets `showingEmailRecap = true` (what the toolbar button does);
   - obsidian: reason `.obsidian`, runs `model.exportToObsidian(meeting.id)`;
-  - playPause: reason `canPlay ? nil : "The recording isn't ready to play"`, runs `player.toggle()`;
+  - playPause: no reason when `canPlay`; otherwise "Stop the recording first" while the meeting
+    records, "The recording for this meeting isn't available" when `player.state` is
+    `.unavailable`, "The recording couldn't be loaded" when `.failed`, else "The recording is still
+    loading". It runs `player.toggle()`, except that it returns at once when
+    `NSApp.currentEvent?.isARepeat == true`, so holding Space doesn't toggle over and over;
     `isPlaying: player.isPlaying && canPlay`;
   - find: reason `.find`, sets `tab = .transcript`, then `transcriptController.requestFind()`;
   - moveToTrash: reason `.moveToTrash`, runs `model.trashMeeting(meeting.id)`.
@@ -258,8 +268,8 @@ on it). Increment 1, PR #11, merged.
 
 ### Task 4: Accessibility and copy sweep
 
-**Depends on:** Task 1 (`Timestamp.spoken`). Runs after Tasks 2 and 3, which touch
-`MeetingToolbar.swift`, `TranscriptTextView.swift` and `EmailRecapSheet.swift`.
+**Depends on:** Tasks 1 (`Timestamp.spoken`), 2 and 3 (they touch `MeetingToolbar.swift`,
+`TranscriptTextView.swift` and `EmailRecapSheet.swift` first).
 
 **Files:** the ones named below, and nothing else.
 
@@ -272,7 +282,8 @@ sighted user sees beyond the named copy, skip it and say so in the report.
   - "Searching…" → "Searching".
   - The progress sign: `ProgressView(value: Double(step) / Double(PipelineStage.allCases.count))`
     and `.accessibilityValue("Step \(step) of \(PipelineStage.allCases.count)")`.
-  - The row's time text gets `.help` with the same string.
+  - The row's title gets `.help(meeting.title)` (its `lineLimit(1)` cuts it first at the 220-pt
+    minimum); the row's time text gets `.help` with the same string.
   - `Chip` gets `.help(text)`, so a client name cut by `lineLimit(1)` can still be read in full.
 - [ ] **Step 2: Header** (`MeetingHeader.swift`, `HeaderChips.swift`).
   - The "+N" token: `.accessibilityLabel(n == 1 ? "1 more attendee" : "\(n) more attendees")`.
@@ -299,16 +310,17 @@ sighted user sees beyond the named copy, skip it and say so in the report.
 - [ ] **Step 5: Sheets, cards and the other windows** (`EmailRecapSheet.swift`, `StatusCard.swift`,
   `ActivityWindow.swift`, `LiveTranscriptWindow.swift`).
   - Email recap: the sheet's title `.accessibilityAddTraits(.isHeader)`; a people-search row's
-    button `.accessibilityLabel("Add \(name.isEmpty ? email : name), \(email)")` (name only once
-    when it is empty).
+    button `.accessibilityLabel(name.isEmpty ? "Add \(email)" : "Add \(name), \(email)")`.
   - Status card: the progress bar `.accessibilityLabel(title)`; the "More" menu `.help("More")`.
   - Activity: the meeting title link `.help(title)`.
   - Live transcript: "Listening…" → "Listening"; the "You" and "Call" section labels
     `.accessibilityAddTraits(.isHeader)`.
 - [ ] **Step 6: Check.** `rg -n 'Image\(systemName' <the files above>` and read each hit: every
-  icon-only control has a label, every decorative image is hidden. `rg -n '\.\.\.' Muninn` and
-  `rg -n -i '"[^"]*summary[^"]*"' Muninn --glob '!*.json'` find no user-visible hits. Build the
-  app → succeeds; `swift test --package-path Packages/MuninnCore --filter PaletteTests` → passes.
+  icon-only control has a label, every decorative image is hidden. `rg -n '…' <the files above>
+  Muninn/Views/SignInSheet.swift`: list each remaining hit in the report with the input that follows
+  it (a sheet, a popover, a name to type); a hit with none loses its ellipsis.
+  `rg -n -i '"[^"]*summary[^"]*"' <the same files>` finds no user-visible text. Build the app →
+  succeeds.
 - [ ] **Step 7: Commit.** `Label the Meetings, Activity and Live transcript windows for VoiceOver`
 
 ### Task 5: Documentation, changelog and the spec's status
@@ -321,16 +333,18 @@ sighted user sees beyond the named copy, skip it and say so in the report.
 - Modify: this plan's and the spec's `**Status:**` lines
 
 - [ ] **Step 1: `docs/setup.md`.**
-  - Section 5, "the 'Written by' menu in the summary toolbar" → the engine button in the meeting's
-    toolbar, or Meeting > Regenerate (⌘R) with the meeting's engine.
+  - Sections 4 (the memory-pressure paragraph), 5 and 7 name the "Written by" menu, which is
+    gone: each becomes the engine button in the meeting's toolbar; section 5 adds Meeting >
+    Regenerate (⌘R) with the meeting's engine, and "summary toolbar" becomes the meeting's toolbar.
   - Section 6, the sign-in sheet: it shows the code, when the code expires and a Copy button that
     reads "Copied".
   - Section 8, '"To Obsidian" in the summary toolbar' → the Obsidian button in the meeting's
     toolbar, or Meeting > File in Obsidian (⌘E).
   - Section 9, the removal paragraph: "Move to Trash…" (the right-click menu in the list, the "…"
     menu in the toolbar, or Meeting > Move to Trash…, ⌘⌫) moves the meeting folder to the Trash,
-    from where Finder can put it back; "summary" → "recap". Keep the rest (refusals, Obsidian links,
-    backups) and say the links work again once the meeting is put back.
+    from where Finder can put it back; the disk space comes free once the Trash is emptied (the
+    paragraph opens "To free the space"); "summary" → "recap". Keep the rest (refusals, Obsidian
+    links, backups) and say the links work again once the meeting is put back.
 - [ ] **Step 2: CHANGELOG.** `### Added`: a Meeting menu with shortcuts: Regenerate ⌘R, Email
   recap ⌘D, File in Obsidian ⌘E, Play or pause with Space, Find ⌘F and Move to Trash ⌘⌫.
   `### Changed`: the sign-in sheet says when its code expires and confirms the copy; VoiceOver
@@ -346,9 +360,13 @@ sighted user sees beyond the named copy, skip it and say so in the report.
 1. The Meeting menu on a ready meeting: each item does what its toolbar button or card does;
    "Regenerate with <engine>" names the meeting's engine, and asks first when the recap was
    edited; while the meeting is processing, the items are disabled and their tooltips say why.
-2. Type a space and ⌘⌫ in a recap field, the transcript's find bar, the Email recap sheet's subject
-   and an owner token's popover: the text changes; nothing plays, pauses or asks to move to the
-   Trash. With the transcript or the meeting list focused, Space plays and pauses (acceptance 9).
+2. Type a space and ⌘⌫ in a recap field, the meeting title, the sidebar's search field, the
+   transcript's find bar, the Email recap sheet's subject and an owner token's popover: the text
+   changes; nothing plays, pauses or asks to move to the Trash. With the transcript or the meeting
+   list focused, Space plays and pauses (acceptance 9). With Full Keyboard Access on, Space on a
+   focused toolbar button, the View picker or Back 15 seconds presses that control and doesn't
+   toggle playback. Space in the due-date or account-and-client popover goes to its focused control
+   or plays or pauses once; holding Space never toggles over and over.
 3. ⌘F on the Recap tab: the Transcript tab opens with its find bar focused. ⌘F on the Transcript
    tab: the find bar.
 4. With the Activity window or Settings in front, or the Email recap sheet open, the Meeting menu
