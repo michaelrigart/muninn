@@ -121,7 +121,9 @@ final class PanelHost<Content: View> {
     func show() {
         if !panel.isVisible, placed {
             let size = panel.frame.size
-            if PanelPlacement.restored(currentTopLeft, size: size, screens: Screens.areas) == nil { placed = false }
+            if onUserMove != nil || PanelPlacement.restored(currentTopLeft, size: size, screens: Screens.areas) == nil {
+                placed = false
+            }
         }
         fit()
         if !panel.isVisible { panel.orderFrontRegardless() }
