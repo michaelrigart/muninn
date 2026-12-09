@@ -93,6 +93,16 @@ import Testing
         #expect(area.besideNotch == [CGRect(x: 0, y: 1850, width: 660, height: 32), CGRect(x: 852, y: 1850, width: 660, height: 32)])
     }
 
+    @Test func belowIconIsNilWhenTheIconIsOnADisplayButNotInItsMenuBar() {
+        let left = ScreenArea(
+            frame: CGRect(x: -1920, y: 0, width: 1920, height: 1200),
+            visibleFrame: CGRect(x: -1920, y: 0, width: 1920, height: 1175),
+            besideNotch: []
+        )
+        let pushedOff = CGRect(x: -1200, y: 875, width: 24, height: 25)
+        #expect(PanelPlacement.belowIcon(pushedOff, size: size, screens: [plain, left]) == nil)
+    }
+
     @Test func belowIconStaysBelowTheVisibleFrameTop() {
         let icon = CGRect(x: 1200, y: 880, width: 24, height: 20)
         #expect(PanelPlacement.belowIcon(icon, size: size, screens: [plain]) == CGPoint(x: 1042, y: 867))

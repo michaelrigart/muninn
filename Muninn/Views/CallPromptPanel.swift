@@ -68,7 +68,10 @@ enum Screens {
             .filter { $0.isVisible && String(describing: type(of: $0)) == "NSStatusBarWindow" }
             .map(\.frame)
         for screen in [pointerScreen, NSScreen.main].compactMap({ $0 }) {
-            if let icon = icons.first(where: { screen.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) }) { return icon }
+            let inMenuBar = icons.first {
+                screen.frame.contains(CGPoint(x: $0.midX, y: $0.midY)) && $0.minY >= screen.visibleFrame.maxY - 1
+            }
+            if let icon = inMenuBar { return icon }
         }
         return nil
     }

@@ -24,11 +24,12 @@ public enum PanelPlacement {
     public static let margin: CGFloat = 8
     private static let cornerInset: CGFloat = 16
 
-    /// The panel's top-left under a menu bar icon, nil when the icon is not on screen.
+    /// The panel's top-left under a menu bar icon, nil when the icon is not in a screen's menu bar.
     public static func belowIcon(_ icon: CGRect, size: CGSize, screens: [ScreenArea]) -> CGPoint? {
         let centre = CGPoint(x: icon.midX, y: icon.midY)
         guard let screen = screens.first(where: { screen in
             screen.frame.contains(centre)
+                && icon.minY >= screen.visibleFrame.maxY - 1
                 && (screen.besideNotch.isEmpty || screen.besideNotch.contains { $0.contains(centre) })
         }) else { return nil }
         let visible = screen.visibleFrame
