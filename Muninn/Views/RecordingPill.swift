@@ -11,7 +11,6 @@ final class RecordingPillPanel {
         host = PanelHost(
             rootView: RecordingPillView(controller: controller, metrics: controller.metrics),
             movableByBackground: true,
-            resetsOnHide: false,
             place: { size in
                 PanelPlacement.restored(position.load(), size: size, screens: Screens.areas)
                     ?? PanelPlacement.topCentre(size: size, in: Screens.pointerVisibleFrame)

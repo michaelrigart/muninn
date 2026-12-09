@@ -70,15 +70,13 @@ enum Screens {
 }
 
 /// Hosts a SwiftUI view in a floating, non-activating panel that follows its content's size. `place` gives the top-left
-/// corner each time the panel is first placed; the panel then keeps that corner when the content resizes, and is placed
-/// again when it shows after it no longer fits on a connected screen.
+/// corner each time the panel shows; the panel then keeps that corner when the content resizes.
 @MainActor
 final class PanelHost<Content: View> {
     private let panel: FloatingPanel
     private let hosting: FirstMouseHostingView<Content>
     private let place: (NSSize) -> NSPoint
     private let onUserMove: ((NSPoint) -> Void)?
-    private let resetsOnHide: Bool
     private static var settleAfterDisplayChange: TimeInterval { 2 }
     private let moveDebouncer = Debouncer()
     private var placed = false
@@ -91,7 +89,6 @@ final class PanelHost<Content: View> {
     init(
         rootView: Content,
         movableByBackground: Bool,
-        resetsOnHide: Bool,
         place: @escaping (NSSize) -> NSPoint,
         onUserMove: ((NSPoint) -> Void)? = nil
     ) {
@@ -99,7 +96,6 @@ final class PanelHost<Content: View> {
         hosting = FirstMouseHostingView(rootView: rootView)
         self.place = place
         self.onUserMove = onUserMove
-        self.resetsOnHide = resetsOnHide
         panel.contentView = hosting
         hosting.onContentSizeChange = { [weak self] in
             DispatchQueue.main.async { if self?.panel.isVisible == true { self?.fit() } }
@@ -119,12 +115,7 @@ final class PanelHost<Content: View> {
     }
 
     func show() {
-        if !panel.isVisible, placed {
-            let size = panel.frame.size
-            if onUserMove != nil || PanelPlacement.restored(currentTopLeft, size: size, screens: Screens.areas) == nil {
-                placed = false
-            }
-        }
+        if !panel.isVisible { placed = false }
         fit()
         if !panel.isVisible { panel.orderFrontRegardless() }
         DispatchQueue.main.async { [weak self] in self?.fit() }
@@ -135,7 +126,6 @@ final class PanelHost<Content: View> {
         moveDebouncer.cancel()
         saveMove()
         panel.orderOut(nil)
-        if resetsOnHide { placed = false }
     }
 
     private var currentTopLeft: NSPoint {
@@ -183,8 +173,7 @@ final class CallPromptPanel {
     init(controller: RecordingController, model: AppModel) {
         host = PanelHost(
             rootView: CallPromptView(controller: controller, model: model),
-            movableByBackground: false,
-            resetsOnHide: true
+            movableByBackground: false
         ) { size in
             if let point = PanelPlacement.belowMenuBarIcon(
                 Screens.statusItemFrames, size: size,
