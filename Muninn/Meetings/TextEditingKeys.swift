@@ -15,7 +15,7 @@ enum TextEditingKeys {
 
     /// Whether the event was a ⌘⌫ the window's editable text view took.
     private static func handle(_ event: NSEvent) -> Bool {
-        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.keyCode == 51,
+        guard event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command, event.keyCode == 51,
               let window = event.window,
               let text = window.firstResponder as? NSTextView, text.isEditable else { return false }
         window.sendEvent(event)
