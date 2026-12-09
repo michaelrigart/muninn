@@ -51,6 +51,8 @@ final class ShortcutRecorderSession: ObservableObject {
             model.updateSettings { $0[keyPath: shortcut.keyPath] = hotkey }
             model.listeningShortcut = nil
         case .unchanged:
+            let stored = model.editedSettings[keyPath: shortcut.keyPath]
+            model.updateSettings { $0[keyPath: shortcut.keyPath] = stored }
             model.listeningShortcut = nil
         case .refuse(let refusal):
             switch refusal {
