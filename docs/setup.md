@@ -221,8 +221,8 @@ configured" and has the same effect.
 Default engine: the radio at the top left of each card on Settings > Engines. This Mac's card
 is selected out of the box. Select the Network Mac's once its status reads "Connected". You can
 also rewrite one meeting with another engine from the engine button in the meeting's toolbar.
-Meeting > Regenerate (⌘R) rewrites it with the engine its title names: the engine you chose for
-a recap that hasn't been written yet, otherwise the default engine.
+Meeting > Regenerate (⌘R) rewrites it with the engine the menu item names: the engine you chose
+for a recap that hasn't been written yet, otherwise the default engine.
 
 ## 6. Microsoft accounts (Entra)
 
