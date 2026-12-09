@@ -87,6 +87,7 @@ final class PanelHost<Content: View> {
     private let moveDebouncer = Debouncer()
     private var placed = false
     private var adjusting = false
+    private var movePending = false
     private var lastTopLeft: NSPoint?
     private var moveObserver: NSObjectProtocol?
 
@@ -128,6 +129,7 @@ final class PanelHost<Content: View> {
     func hide() {
         guard panel.isVisible else { return }
         moveDebouncer.cancel()
+        saveMove()
         panel.orderOut(nil)
         if resetsOnHide { placed = false }
     }
@@ -151,12 +153,17 @@ final class PanelHost<Content: View> {
     }
 
     private func panelMoved() {
-        guard !adjusting, panel.isVisible else { return }
-        moveDebouncer.schedule { [weak self] in
-            guard let self, panel.isVisible, currentTopLeft != lastTopLeft else { return }
-            lastTopLeft = currentTopLeft
-            onUserMove?(currentTopLeft)
-        }
+        guard !adjusting, panel.isVisible, NSEvent.pressedMouseButtons != 0 else { return }
+        movePending = true
+        moveDebouncer.schedule { [weak self] in self?.saveMove() }
+    }
+
+    private func saveMove() {
+        guard movePending else { return }
+        movePending = false
+        guard panel.isVisible, currentTopLeft != lastTopLeft else { return }
+        lastTopLeft = currentTopLeft
+        onUserMove?(currentTopLeft)
     }
 }
 
