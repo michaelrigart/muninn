@@ -185,7 +185,7 @@ final class CallPromptPanel {
             resetsOnHide: true
         ) { size in
             if let point = PanelPlacement.belowMenuBarIcon(
-                Screens.statusItemFrames, size: size, screens: Screens.areas,
+                Screens.statusItemFrames, size: size,
                 pointerScreen: Screens.pointerScreen.map(ScreenArea.init), mainScreen: NSScreen.main.map(ScreenArea.init)
             ) {
                 return point

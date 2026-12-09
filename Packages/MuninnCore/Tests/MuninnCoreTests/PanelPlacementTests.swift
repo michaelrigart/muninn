@@ -114,7 +114,7 @@ import Testing
 
     @Test func belowMenuBarIconSkipsAnIconBehindTheNotchOfThePointersScreen() {
         let point = PanelPlacement.belowMenuBarIcon(
-            [behindNotch, onSecond], size: size, screens: [notched, second], pointerScreen: notched, mainScreen: second
+            [behindNotch, onSecond], size: size, pointerScreen: notched, mainScreen: second
         )
         #expect(point == PanelPlacement.belowIcon(onSecond, size: size, screens: [second]))
         #expect(point?.y == 1047)
@@ -122,17 +122,17 @@ import Testing
 
     @Test func belowMenuBarIconPrefersTheIconOnThePointersScreen() {
         let point = PanelPlacement.belowMenuBarIcon(
-            [onSecond, besideNotchIcon], size: size, screens: [notched, second], pointerScreen: notched, mainScreen: second
+            [onSecond, besideNotchIcon], size: size, pointerScreen: notched, mainScreen: second
         )
         #expect(point == CGPoint(x: 1042, y: 942))
     }
 
     @Test func belowMenuBarIconIsNilWithoutAUsableIcon() {
         #expect(PanelPlacement.belowMenuBarIcon(
-            [behindNotch], size: size, screens: [notched], pointerScreen: notched, mainScreen: notched
+            [behindNotch], size: size, pointerScreen: notched, mainScreen: notched
         ) == nil)
         #expect(PanelPlacement.belowMenuBarIcon(
-            [], size: size, screens: [notched], pointerScreen: notched, mainScreen: nil
+            [], size: size, pointerScreen: notched, mainScreen: nil
         ) == nil)
     }
 }
