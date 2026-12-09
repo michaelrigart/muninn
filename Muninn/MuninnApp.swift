@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static weak var model: AppModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        TextEditingKeys.install()
         guard !Self.launchedAsLoginItem else { return }
         DispatchQueue.main.async { Self.model?.openMeetingsRequest += 1 }
     }
