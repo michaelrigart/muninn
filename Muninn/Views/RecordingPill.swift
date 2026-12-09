@@ -41,8 +41,8 @@ struct RecordingPillView: View {
                     .background(Theme.contentBackground, in: RoundedRectangle(cornerRadius: Radius.chip))
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .fixedSize()
     }
@@ -56,7 +56,7 @@ struct RecordingPillView: View {
     }
 
     private var row: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             Circle()
                 .fill(Theme.recording)
                 .frame(width: 10, height: 10)
@@ -81,7 +81,7 @@ struct RecordingPillView: View {
                 Button {
                     controller.flag()
                 } label: {
-                    HStack(spacing: 2) {
+                    HStack(spacing: Space.xs) {
                         Image(systemName: "flag.fill")
                         if controller.flagCount > 0 {
                             Text("\(controller.flagCount)")
@@ -118,7 +118,7 @@ struct RecordingPillView: View {
     }
 
     private func meter(_ symbol: String, level: Float, label: String) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: Space.xs) {
             Image(systemName: symbol)
                 .font(.caption2)
                 .foregroundStyle(Theme.secondaryText)
