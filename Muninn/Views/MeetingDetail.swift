@@ -24,7 +24,7 @@ struct MeetingDetail: View {
     @StateObject private var transcriptController = TranscriptController()
 
     private var summaryUnsaved: Bool { model.unsavedSummaries[meeting.id] != nil }
-    private var canPlay: Bool { player.meetingID == meeting.id && player.state == .ready }
+    private var canPlay: Bool { player.state(for: meeting.id) == .ready }
 
     private struct LoadKey: Hashable {
         let id: MeetingID
@@ -183,10 +183,10 @@ struct MeetingDetail: View {
     private var playDisabledReason: String? {
         if canPlay { return nil }
         if meeting.status == .recording { return "Stop the recording first" }
-        switch player.meetingID == meeting.id ? player.state : .loading {
+        switch player.state(for: meeting.id) {
         case .unavailable: return "The recording for this meeting isn't available"
         case .failed: return "The recording couldn't be loaded"
-        default: return "The recording is still loading"
+        default: return MeetingPlayer.loadingReason
         }
     }
 

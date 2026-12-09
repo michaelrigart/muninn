@@ -10,8 +10,6 @@ struct PlayerBar: View {
     let lanes: [PlaybackLane]
     let speakerIndices: [String: Int]
 
-    private static let loadingReason = "The recording is still loading"
-
     var body: some View {
         VStack(spacing: 0) {
             Divider()
@@ -23,11 +21,11 @@ struct PlayerBar: View {
     }
 
     private var isCurrent: Bool { player.meetingID == meeting.id }
-    private var isReady: Bool { isCurrent && player.state == .ready }
+    private var isReady: Bool { player.state(for: meeting.id) == .ready }
 
     @ViewBuilder
     private var content: some View {
-        switch isCurrent ? player.state : .loading {
+        switch player.state(for: meeting.id) {
         case .unavailable:
             Text("The recording for this meeting isn't available.")
                 .font(Theme.meta)
@@ -53,7 +51,7 @@ struct PlayerBar: View {
                 lanes: lanes,
                 speakerIndices: speakerIndices,
                 flags: meeting.flags.map(\.offset),
-                disabledReason: isReady ? nil : Self.loadingReason,
+                disabledReason: isReady ? nil : MeetingPlayer.loadingReason,
                 seek: { player.seek(to: $0) }
             )
             HStack(spacing: Space.m) {
@@ -87,7 +85,7 @@ struct PlayerBar: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
-        .help(isReady ? label : Self.loadingReason)
+        .help(isReady ? label : MeetingPlayer.loadingReason)
     }
 
     private var speedMenu: some View {
@@ -107,7 +105,7 @@ struct PlayerBar: View {
         .fixedSize()
         .accessibilityLabel("Speed")
         .accessibilityValue(Playback.speedLabel(player.speed))
-        .help(isReady ? "Playback speed" : Self.loadingReason)
+        .help(isReady ? "Playback speed" : MeetingPlayer.loadingReason)
     }
 
     private var volumeControl: some View {
@@ -120,7 +118,7 @@ struct PlayerBar: View {
                 .frame(width: 80)
                 .accessibilityLabel("Volume")
         }
-        .help(isReady ? "Volume" : Self.loadingReason)
+        .help(isReady ? "Volume" : MeetingPlayer.loadingReason)
     }
 
     private var mixMenu: some View {
@@ -139,7 +137,7 @@ struct PlayerBar: View {
         .fixedSize()
         .accessibilityLabel("Mix")
         .accessibilityValue(player.mix.label)
-        .help(isReady ? "Choose which tracks you hear" : Self.loadingReason)
+        .help(isReady ? "Choose which tracks you hear" : MeetingPlayer.loadingReason)
     }
 }
 
