@@ -63,7 +63,10 @@ public enum PanelPlacement {
     /// The top-left moved the least it takes for the panel to sit wholly inside the visible frame of the screen holding
     /// that point; a panel larger than the visible frame keeps its top-left edge inside. Unchanged on no screen.
     public static func keptInside(_ topLeft: CGPoint, size: CGSize, screens: [ScreenArea]) -> CGPoint {
-        guard let screen = screens.first(where: { $0.frame.contains(topLeft) }) else { return topLeft }
+        guard let screen = screens.first(where: {
+            let frame = $0.frame
+            return topLeft.x >= frame.minX && topLeft.x < frame.maxX && topLeft.y > frame.minY && topLeft.y <= frame.maxY
+        }) else { return topLeft }
         let visible = screen.visibleFrame
         let x = max(min(topLeft.x, visible.maxX - size.width), visible.minX)
         let y = min(max(topLeft.y, visible.minY + size.height), visible.maxY)

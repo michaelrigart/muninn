@@ -121,6 +121,15 @@ import Testing
         #expect(PanelPlacement.keptInside(CGPoint(x: 100, y: 500), size: size, screens: [plain]) == CGPoint(x: 100, y: 500))
     }
 
+    @Test func keptInsideCountsAPanelFlushWithTheTopOfAScreenAsOnThatScreen() {
+        let noMenuBar = ScreenArea(
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            besideNotch: []
+        )
+        #expect(PanelPlacement.keptInside(CGPoint(x: 1300, y: 900), size: CGSize(width: 340, height: 40), screens: [noMenuBar]) == CGPoint(x: 1100, y: 900))
+    }
+
     @Test func keptInsideLeavesAPointOnNoScreenAlone() {
         #expect(PanelPlacement.keptInside(CGPoint(x: 5000, y: 875), size: size, screens: [plain]) == CGPoint(x: 5000, y: 875))
     }
