@@ -87,12 +87,14 @@ final class PanelHost<Content: View> {
     private let place: (NSSize) -> NSPoint
     private let onUserMove: ((NSPoint) -> Void)?
     private let resetsOnHide: Bool
+    private static var settleAfterDisplayChange: TimeInterval { 2 }
     private let moveDebouncer = Debouncer()
     private var placed = false
     private var adjusting = false
     private var movePending = false
-    private var lastTopLeft: NSPoint?
+    private var screensChangedAt: Date?
     private var moveObserver: NSObjectProtocol?
+    private var screensObserver: NSObjectProtocol?
 
     init(
         rootView: Content,
@@ -115,6 +117,11 @@ final class PanelHost<Content: View> {
                 forName: NSWindow.didMoveNotification, object: panel, queue: .main
             ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.panelMoved() }
+            }
+            screensObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.screensChanged() }
             }
         }
     }
@@ -151,12 +158,18 @@ final class PanelHost<Content: View> {
         panel.setContentSize(size)
         panel.setFrameTopLeftPoint(topLeft)
         adjusting = false
-        lastTopLeft = currentTopLeft
         placed = true
     }
 
+    private func screensChanged() {
+        screensChangedAt = Date()
+        movePending = false
+        moveDebouncer.cancel()
+    }
+
     private func panelMoved() {
-        guard !adjusting, panel.isVisible, NSEvent.pressedMouseButtons != 0 else { return }
+        guard !adjusting, panel.isVisible else { return }
+        if let screensChangedAt, Date().timeIntervalSince(screensChangedAt) < Self.settleAfterDisplayChange { return }
         movePending = true
         moveDebouncer.schedule { [weak self] in self?.saveMove() }
     }
@@ -164,8 +177,7 @@ final class PanelHost<Content: View> {
     private func saveMove() {
         guard movePending else { return }
         movePending = false
-        guard panel.isVisible, currentTopLeft != lastTopLeft else { return }
-        lastTopLeft = currentTopLeft
+        guard panel.isVisible else { return }
         onUserMove?(currentTopLeft)
     }
 }
