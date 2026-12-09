@@ -330,14 +330,15 @@ final class AppModel: ObservableObject {
         ProcessingDisplay.progress(for: meeting, snapshot: pipelineSnapshot, speechModel: speechModels.first)
     }
 
-    func commandContext(for meeting: Meeting, hasRecap: Bool = false, includePreviousRecap: Bool = true) -> MeetingCommandContext {
+    func commandContext(for meeting: Meeting, hasRecap: Bool = false, includePreviousRecap: Bool = true, hasTranscript: Bool = false) -> MeetingCommandContext {
         MeetingCommandContext(
             meeting: meeting,
             progress: progress(for: meeting),
             hasRecap: hasRecap,
             hasPreviousRecap: includePreviousRecap && store.hasPreviousSummary(meeting.id),
             unsavedEdits: unsavedSummaries[meeting.id] != nil,
-            eventChanging: eventChangesInFlight.contains(meeting.id)
+            eventChanging: eventChangesInFlight.contains(meeting.id),
+            hasTranscript: hasTranscript
         )
     }
 

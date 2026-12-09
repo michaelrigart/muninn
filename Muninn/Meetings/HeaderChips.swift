@@ -106,7 +106,9 @@ struct EventChip: View {
             Text("Events around \(meeting.startedAt.formatted(date: .omitted, time: .shortened))")
                 .modifier(SectionLabel())
             if loading {
-                ProgressView().controlSize(.small)
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Loading events")
             } else if otherEvents.isEmpty && failures.isEmpty {
                 Text(meeting.candidateEvents.isEmpty ? "No events within two hours of the start" : "No other events within two hours of the start")
                     .font(Theme.interface)
@@ -150,6 +152,7 @@ struct EventChip: View {
                 .multilineTextAlignment(.leading)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 
     private func clearEvent() {

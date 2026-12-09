@@ -87,7 +87,7 @@ struct MeetingStatusCards: View {
     }
 
     private func regenerate(_ engine: EngineKind? = nil) {
-        model.regenerate(meeting.id, engine: engine ?? meeting.requestedEngine ?? model.settings.defaultEngine)
+        model.regenerate(meeting.id, engine: engine ?? MeetingCommands.regenerateEngine(for: meeting, defaultEngine: model.settings.defaultEngine))
     }
 
     private func showInActivity(_ problem: Problem) -> () -> Void {

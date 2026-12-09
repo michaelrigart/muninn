@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MeetingCommand: CaseIterable, Sendable {
-    case regenerate, emailRecap, obsidian, previousVersion, moveToTrash
+    case regenerate, emailRecap, obsidian, previousVersion, moveToTrash, find
 }
 
 /// What the window knows about a meeting when it decides which commands to offer.
@@ -12,14 +12,16 @@ public struct MeetingCommandContext: Sendable {
     public var hasPreviousRecap: Bool
     public var unsavedEdits: Bool
     public var eventChanging: Bool
+    public var hasTranscript: Bool
 
-    public init(meeting: Meeting, progress: MeetingProgress, hasRecap: Bool, hasPreviousRecap: Bool, unsavedEdits: Bool, eventChanging: Bool) {
+    public init(meeting: Meeting, progress: MeetingProgress, hasRecap: Bool, hasPreviousRecap: Bool, unsavedEdits: Bool, eventChanging: Bool, hasTranscript: Bool = false) {
         self.meeting = meeting
         self.progress = progress
         self.hasRecap = hasRecap
         self.hasPreviousRecap = hasPreviousRecap
         self.unsavedEdits = unsavedEdits
         self.eventChanging = eventChanging
+        self.hasTranscript = hasTranscript
     }
 
     /// Muninn is processing the meeting or about to.
@@ -64,8 +66,19 @@ public enum MeetingCommands {
         case .moveToTrash:
             if recording { return stopRecording }
             if !MeetingActions.canDelete(c.meeting) || c.isBusy { return wait }
+        case .find:
+            if !c.hasTranscript { return "There's no transcript yet" }
         }
         return nil
+    }
+
+    /// The engine a regenerate starts with: the one the meeting asked for, else the default.
+    public static func regenerateEngine(for meeting: Meeting, defaultEngine: EngineKind) -> EngineKind {
+        meeting.requestedEngine ?? defaultEngine
+    }
+
+    public static func regenerateTitle(_ engine: EngineKind) -> String {
+        "Regenerate with \(engine.displayName)"
     }
 
     /// Why a speaker can't be changed now, or nil when it can: the transcript is only edited while Muninn isn't working on the meeting.

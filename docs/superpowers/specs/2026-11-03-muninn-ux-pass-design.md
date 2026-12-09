@@ -1,7 +1,7 @@
 # Muninn UX pass — design
 
 **Date:** 2026-11-03
-**Status:** In progress — [PR #3](https://github.com/michaelrigart/muninn/pull/3) (pull request 1 of 3, merged), [PR #4](https://github.com/michaelrigart/muninn/pull/4) (pull request 2 of 3, merged); pull request 3 in three increments (see Increments), the first as PR #11 (merged), the second as PR #12 (predicted)
+**Status:** Implemented — [PR #3](https://github.com/michaelrigart/muninn/pull/3) (pull request 1 of 3), [PR #4](https://github.com/michaelrigart/muninn/pull/4) (pull request 2 of 3); pull request 3 in three increments: PR #11 and PR #12 (merged), [PR #13](https://github.com/michaelrigart/muninn/pull/13)
 **Size:** pull request 3 only, about 3,600 lines of non-test code (added plus deleted), from the
 files it touches: `SettingsView.swift` (635 lines; the panes it redesigns move to a file each),
 `SettingsFields.swift`, `SignInSheet.swift`, `AppModel.swift`, `MenuBarContent.swift`,

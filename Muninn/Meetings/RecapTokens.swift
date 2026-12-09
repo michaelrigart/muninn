@@ -23,6 +23,7 @@ struct OwnerToken: View {
         .focused($focused)
         .opacity(!owner.isEmpty || hovering || focused || showing ? 1 : 0)
         .help("Change the owner")
+        .accessibilityLabel(owner.isEmpty ? "Owner" : "Owner: \(owner)")
         .popover(isPresented: $showing, arrowEdge: .bottom) {
             RecapTextField(
                 field: field,
@@ -62,11 +63,18 @@ struct DueToken: View {
         .focused($focused)
         .opacity(due != nil || hovering || focused || showing ? 1 : 0)
         .help("Change the due date")
+        .accessibilityLabel(dueLabel)
         .popover(isPresented: $showing, arrowEdge: .bottom) { picker }
     }
 
     private var date: Date? {
         due.flatMap(DueDate.date(from:))
+    }
+
+    private var dueLabel: String {
+        guard let due else { return "Due date" }
+        guard let date else { return "Due date: “\(due)” isn't a date" }
+        return "Due date: \(DueDate.label(for: date))"
     }
 
     private var token: Token {
@@ -114,8 +122,12 @@ struct SourceMark: View {
     let canPlay: Bool
     let action: () -> Void
 
-    private var description: String {
-        canPlay ? "Play from \(Timestamp.format(start))" : "Show in the transcript"
+    private var tooltip: String {
+        canPlay ? "Play from \(Timestamp.format(start))" : "Show \(Timestamp.format(start)) in the transcript"
+    }
+
+    private var spoken: String {
+        canPlay ? "Play from \(Timestamp.spoken(start))" : "Show \(Timestamp.spoken(start)) in the transcript"
     }
 
     var body: some View {
@@ -135,8 +147,8 @@ struct SourceMark: View {
             .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.chip))
         }
         .buttonStyle(.token)
-        .help(description)
-        .accessibilityLabel(description)
+        .help(tooltip)
+        .accessibilityLabel(spoken)
     }
 }
 

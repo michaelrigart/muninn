@@ -37,6 +37,27 @@ struct PresentationTests {
         #expect(DurationText.minutes(.infinity) == "1 min")
     }
 
+    @Test func spokenTimes() {
+        #expect(Timestamp.spoken(0) == "0 seconds")
+        #expect(Timestamp.spoken(1) == "1 second")
+        #expect(Timestamp.spoken(83) == "1 minute 23 seconds")
+        #expect(Timestamp.spoken(120) == "2 minutes")
+        #expect(Timestamp.spoken(724.9) == "12 minutes 4 seconds")
+        #expect(Timestamp.spoken(3600) == "1 hour")
+        #expect(Timestamp.spoken(3725) == "1 hour 2 minutes 5 seconds")
+        #expect(Timestamp.spoken(7261) == "2 hours 1 minute 1 second")
+        #expect(Timestamp.spoken(-3) == "0 seconds")
+        #expect(Timestamp.spoken(.nan) == "0 seconds")
+    }
+
+    @Test func signInExpiry() {
+        for remaining: TimeInterval in [900, 899] { #expect(SignInText.expiry(remaining: remaining) == "The code expires in 15 minutes") }
+        #expect(SignInText.expiry(remaining: 90) == "The code expires in 2 minutes")
+        for remaining: TimeInterval in [89, 61, 60] { #expect(SignInText.expiry(remaining: remaining) == "The code expires in 1 minute") }
+        #expect(SignInText.expiry(remaining: 59) == "The code expires in less than a minute")
+        for remaining: TimeInterval in [0, -5] { #expect(SignInText.expiry(remaining: remaining) == "The code has expired") }
+    }
+
     @Test func durationInMinutes() {
         #expect(DurationText.minutes(20) == "1 min")
         #expect(DurationText.minutes(2700) == "45 min")

@@ -11,6 +11,8 @@ whether it is compatible with the one before. Each section says what changed.
 
 - A Record shortcut, Control-Option-Command-R by default, records the call Muninn offers or
   starts a conversation.
+- A Meeting menu with shortcuts: Regenerate (⌘R), Email recap (⌘D), File in Obsidian (⌘E), play
+  or pause (Space), Find (⌘F) and Move to Trash (⌘⌫).
 
 ### Changed
 
@@ -28,6 +30,10 @@ whether it is compatible with the one before. Each section says what changed.
   when you test it.
 - Each Microsoft account is a card with its own status and problems.
 - A setting that fails to save shows its problem next to the field and keeps what you typed.
+- The sign-in sheet says when its code expires and confirms the copy.
+- VoiceOver reads the player's speed, mix and times, the meeting list's counts and progress, and
+  the attendees left out of the header.
+- Meeting titles, times and clients cut short in the list show in full on hover.
 
 ### Fixed
 

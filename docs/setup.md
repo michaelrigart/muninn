@@ -116,8 +116,9 @@ The defaults for This Mac are: API `Ollama`, Base URL `http://127.0.0.1:11434`, 
 Keep alive `0` (the model unloads after each request, which frees memory for the rest of your
 workload). Nothing to change in Settings > Engines unless you want something else; Base URL, API
 and Keep alive are under the card's Advanced. Under memory pressure the default path does not run
-the engine on This Mac and the summary waits instead; choosing This Mac explicitly in the
-"Written by" menu overrides memory pressure and runs it anyway. It does not override a recording: while one is running, transcription,
+the engine on This Mac and the summary waits instead; choosing This Mac explicitly with the
+engine button in the meeting's toolbar overrides memory pressure and runs it anyway. It does not
+override a recording: while one is running, transcription,
 diarization and This Mac summaries wait for it to end, whichever engine is chosen.
 
 ## 5. Network Mac engine
@@ -219,7 +220,9 @@ configured" and has the same effect.
 
 Default engine: the radio at the top left of each card on Settings > Engines. This Mac's card
 is selected out of the box. Select the Network Mac's once its status reads "Connected". You can
-also rewrite one meeting with another engine from the "Written by" menu in the summary toolbar.
+also rewrite one meeting with another engine from the engine button in the meeting's toolbar.
+Meeting > Regenerate (⌘R) rewrites it with the engine the menu item names: the engine you chose
+for a recap that hasn't been written yet, otherwise the default engine.
 
 ## 6. Microsoft accounts (Entra)
 
@@ -265,7 +268,8 @@ account's card:
    note pattern (step 8). The default account's area is `Work`.
 4. Click Sign in.
 
-The sheet "Sign in to <account>" shows a code (with a Copy button) and a link
+The sheet "Sign in to <account>" shows a code (with a Copy button that reads "Copied" for a
+moment), when the code expires ("The code expires in 15 minutes") and a link
 (`microsoft.com/devicelogin`). Open the link, enter the code, sign in as yourself in that
 tenant and accept the consent screen. Muninn polls until you finish, shows "Reading your
 profile", then "Signed in" with "Your addresses: ...". Those addresses (`mail` and the user
@@ -289,7 +293,7 @@ Settings > Engines > Claude:
   "Key saved · reachable" or says what went wrong.
 
 The default engine stays local. Claude is used only when you select its radio as the default
-engine or pick it per meeting in the "Written by" menu, and then the transcript leaves this Mac
+engine or pick it per meeting with the engine button in the meeting's toolbar, and then the transcript leaves this Mac
 for `api.anthropic.com`. Without a saved key, choosing Claude waits instead of running.
 
 "Use LLM cleanup" (under the Engines cards, off by default) runs an LLM pass over the transcript
@@ -312,8 +316,8 @@ Settings > Obsidian:
 mapping a domain to a client name (`example.com` -> `Example`). A subdomain matches its parent
 domain, the longest match wins, your own addresses are ignored, and with several clients the
 one with the most attendees wins. With the default pattern, no match (no client) files the note in the inbox; a note with no account still files under its client. A pattern that uses `{area}` sends a note with no account to the inbox.
-Per meeting, "To Obsidian" in the summary toolbar exports by hand (and asks before
-overwriting an existing note).
+Per meeting, the Obsidian button in the meeting's toolbar, or Meeting > File in Obsidian (⌘E),
+exports by hand (and asks before overwriting an existing note).
 
 ## 9. Where the data lives
 
@@ -338,12 +342,15 @@ device's sample rate (a 48 kHz microphone track is about 5.8 MB per minute, and 
 track about twice that). A 90-minute call takes roughly 1.5 GB. It is not compressed, and
 nothing is pruned automatically. The speech models read the files as ordinary audio.
 
-To free the space, select a meeting and choose "Delete Meeting…" (the right-click menu in
-the list, or the "..." menu in the meeting's header). After a confirmation it removes the whole
-meeting folder: the recording, transcripts, summary and record. It is refused while that meeting
+To free the space, select a meeting and choose "Move to Trash…" (the right-click menu in
+the list, the "…" menu in the meeting's toolbar, or Meeting > Move to Trash…, ⌘⌫). After a
+confirmation it moves the whole meeting folder to the Trash: the recording, transcripts, recap and
+record. The disk space comes free once the Trash is emptied; until then Finder's Put Back restores
+the meeting and Muninn shows it again. It is refused while that meeting
 is recording, being processed or queued for processing. A note already exported to Obsidian, and
 any audio copied into the vault, is not touched, but the note's links to the audio and to
-Muninn's transcript files point into the deleted folder and will stop working. With "Include
+Muninn's transcript files point into the moved folder and stop working until the meeting is put
+back. With "Include
 the transcript" off (the default), the vault then holds no transcript for that meeting at all.
 If a backup tool covers this folder, a big recording list grows the backup too.
 

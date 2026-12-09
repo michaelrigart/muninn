@@ -140,6 +140,7 @@ struct StatusCard: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .accessibilityLabel("More")
+                .help("More")
             }
         }
     }
@@ -234,10 +235,12 @@ struct StatusCard: View {
             ProgressView()
                 .progressViewStyle(.linear)
                 .tint(Theme.accent)
+                .accessibilityLabel(title)
         case .fraction(let value):
             ProgressView(value: min(max(value, 0), 1))
                 .progressViewStyle(.linear)
                 .tint(Theme.accent)
+                .accessibilityLabel(title)
         }
     }
 

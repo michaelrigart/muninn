@@ -58,8 +58,9 @@ private struct LiveTrackSection: View {
             Text(label)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
             ScrollView {
-                Text(text.isEmpty ? "Listening…" : text)
+                Text(text.isEmpty ? "Listening" : text)
                     .foregroundStyle(text.isEmpty ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)

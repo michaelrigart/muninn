@@ -23,6 +23,8 @@ final class MeetingPlayer: ObservableObject {
     }
 
     static let saveInterval: TimeInterval = 10
+    /// Why playback is unavailable while a meeting's recording loads.
+    static let loadingReason = "The recording is still loading"
 
     @Published private(set) var meetingID: MeetingID?
     @Published private(set) var state = State.idle
@@ -30,6 +32,9 @@ final class MeetingPlayer: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var tracks: [Track] = []
+
+    /// The state as a view of that meeting sees it: loading until the player holds the meeting.
+    func state(for meeting: MeetingID) -> State { meetingID == meeting ? state : .loading }
     /// Playback began for this meeting in this session.
     @Published private(set) var hasStarted = false
     @Published var speed: Float = 1 {

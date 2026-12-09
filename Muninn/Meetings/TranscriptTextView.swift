@@ -22,6 +22,7 @@ final class TranscriptController: ObservableObject {
     private(set) weak var textView: TranscriptNSTextView?
     private(set) var layout: TranscriptLayout?
     private var pendingReveal: Int?
+    private var pendingFind = false
     private var tint: NSRange?
     private var tintToken = 0
     private var position: ReadAlongPosition?
@@ -44,6 +45,7 @@ final class TranscriptController: ObservableObject {
         self.textView = textView
         self.layout = layout
         carryOutPendingReveal()
+        carryOutPendingFind()
     }
 
     func detach(_ textView: TranscriptNSTextView) {
@@ -56,8 +58,15 @@ final class TranscriptController: ObservableObject {
         layout = nil
     }
 
-    func showFind() {
-        guard let textView, let window = textView.window else { return }
+    /// Shows the find bar now, or as soon as the text view is attached and in a window.
+    func requestFind() {
+        pendingFind = true
+        carryOutPendingFind()
+    }
+
+    private func carryOutPendingFind() {
+        guard pendingFind, let textView, let window = textView.window else { return }
+        pendingFind = false
         window.makeFirstResponder(textView)
         let sender = NSMenuItem()
         sender.tag = NSTextFinder.Action.showFindInterface.rawValue
@@ -95,9 +104,10 @@ final class TranscriptController: ObservableObject {
     }
 
     func viewDidLayout() {
-        guard pendingReveal != nil || followRequested else { return }
+        guard pendingReveal != nil || pendingFind || followRequested else { return }
         Task {
             self.carryOutPendingReveal()
+            self.carryOutPendingFind()
             if self.followRequested { self.follow() }
         }
     }
@@ -203,6 +213,7 @@ struct TranscriptFollowButton: View {
                 .controlSize(.large)
                 .buttonStyle(.glass)
                 .help("Scroll back to what is playing and follow it")
+                .accessibilityLabel("Back to \(Timestamp.spoken(clock.time))")
         }
     }
 }
