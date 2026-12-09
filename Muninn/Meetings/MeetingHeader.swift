@@ -76,6 +76,7 @@ struct MeetingHeader: View {
             let others = people.dropFirst(Self.shownAttendees)
             Token(label: "+\(others.count)", systemImage: nil)
                 .help(others.map { $0.name.isEmpty ? $0.email : $0.name }.joined(separator: "\n"))
+                .accessibilityLabel(others.count == 1 ? "1 more attendee" : "\(others.count) more attendees")
         }
     }
 }

@@ -60,7 +60,7 @@ struct Sidebar: View {
                     HStack(spacing: Space.s) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("Searching…")
+                        Text("Searching")
                     }
                     .foregroundStyle(.secondary)
                     .accessibilityElement(children: .combine)
@@ -95,6 +95,7 @@ struct Sidebar: View {
             HStack(spacing: Space.s) {
                 Image(systemName: systemImage)
                     .frame(width: 18)
+                    .accessibilityHidden(true)
                 Text(title)
                     .lineLimit(1)
                 Spacer(minLength: Space.xs)
@@ -102,6 +103,7 @@ struct Sidebar: View {
                     Text("\(count)")
                         .font(Theme.meta)
                         .foregroundStyle(Theme.secondaryText)
+                        .accessibilityHidden(true)
                 }
             }
             .font(Theme.interface)
@@ -114,6 +116,7 @@ struct Sidebar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(count.map { "\($0)" } ?? "")
     }
 
     private var trimmedQuery: String {
@@ -209,22 +212,28 @@ private struct SidebarRow: View {
                 Text(meeting.title)
                     .font(Theme.interface.weight(.semibold))
                     .lineLimit(1)
+                    .help(meeting.title)
                 Spacer(minLength: Space.xs)
                 PlayingMark(meetingID: meeting.id)
                 sign
             }
             HStack(spacing: Space.xs + 2) {
-                Text(MeetingLabels.sidebarTime(start: meeting.startedAt, end: meeting.endedAt, group: group, now: Date(), calendar: .current, locale: .current))
+                Text(time)
                     .font(Theme.meta)
                     .rowSecondaryText()
                     .lineLimit(1)
                     .layoutPriority(1)
+                    .help(time)
                 if let client = meeting.client, !client.isEmpty {
                     Chip(text: client)
                 }
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var time: String {
+        MeetingLabels.sidebarTime(start: meeting.startedAt, end: meeting.endedAt, group: group, now: Date(), calendar: .current, locale: .current)
     }
 
     @ViewBuilder
@@ -236,11 +245,12 @@ private struct SidebarRow: View {
         )
         switch sign {
         case .progress(let step, let label):
-            ProgressView(value: Double(step) / 4)
+            ProgressView(value: Double(step) / Double(PipelineStage.allCases.count))
                 .progressViewStyle(.circular)
                 .controlSize(.mini)
                 .help(label)
                 .accessibilityLabel(label)
+                .accessibilityValue("Step \(step) of \(PipelineStage.allCases.count)")
         case .queued:
             ProgressView()
                 .controlSize(.mini)

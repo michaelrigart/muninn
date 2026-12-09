@@ -106,6 +106,7 @@ struct PlayerBar: View {
         .menuStyle(.borderlessButton)
         .fixedSize()
         .accessibilityLabel("Speed")
+        .accessibilityValue(Playback.speedLabel(player.speed))
         .help(isReady ? "Playback speed" : Self.loadingReason)
     }
 
@@ -137,6 +138,7 @@ struct PlayerBar: View {
         .menuStyle(.borderlessButton)
         .fixedSize()
         .accessibilityLabel("Mix")
+        .accessibilityValue(player.mix.label)
         .help(isReady ? "Choose which tracks you hear" : Self.loadingReason)
     }
 }
@@ -189,7 +191,7 @@ private struct TimeLabel: View {
             .lineLimit(1)
             .fixedSize()
             .accessibilityLabel(remaining ? "Remaining" : "Elapsed")
-            .accessibilityValue(Timestamp.format(remaining ? duration - time : time))
+            .accessibilityValue(Timestamp.spoken(remaining ? duration - time : time))
     }
 }
 
@@ -223,7 +225,7 @@ private struct Scrubber: View {
         )
         .controlSize(.small)
         .accessibilityLabel("Position")
-        .accessibilityValue(Timestamp.format(shown))
+        .accessibilityValue(Timestamp.spoken(shown))
     }
 }
 
@@ -281,5 +283,6 @@ private struct SpeakerLanes: View {
         .frame(height: CGFloat(rows) * Self.rowHeight + CGFloat(rows - 1) * Self.rowGap)
         .accessibilityElement()
         .accessibilityLabel("Speakers over time")
+        .accessibilityValue(flags.isEmpty ? "" : flags.count == 1 ? "1 flagged moment" : "\(flags.count) flagged moments")
     }
 }

@@ -31,6 +31,7 @@ struct Chip: View {
             .padding(.horizontal, Space.xs + 2)
             .padding(.vertical, 1)
             .background(prominence == .increased ? Color.clear : Theme.neutralSoft, in: RoundedRectangle(cornerRadius: Radius.chip))
+            .help(text)
     }
 }
 

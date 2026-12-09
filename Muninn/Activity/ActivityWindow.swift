@@ -224,10 +224,12 @@ private struct ActivityRow: View {
                     .fixedSize(horizontal: false, vertical: expanded)
                 Spacer(minLength: Space.s)
                 if let meeting = entry.meeting, meetingExists {
-                    Button(meeting.title.isEmpty ? meeting.id.rawValue : meeting.title) { showMeeting(meeting.id) }
+                    let title = meeting.title.isEmpty ? meeting.id.rawValue : meeting.title
+                    Button(title) { showMeeting(meeting.id) }
                         .buttonStyle(.link)
                         .font(Theme.meta)
                         .lineLimit(1)
+                        .help(title)
                 }
             }
             if expanded {

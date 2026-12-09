@@ -213,6 +213,7 @@ struct TranscriptFollowButton: View {
                 .controlSize(.large)
                 .buttonStyle(.glass)
                 .help("Scroll back to what is playing and follow it")
+                .accessibilityLabel("Back to \(Timestamp.spoken(clock.time))")
         }
     }
 }

@@ -28,6 +28,7 @@ struct EmailRecapSheet: View {
         VStack(alignment: .leading, spacing: Space.m) {
             Text("Email recap")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: Space.xs) {
                 header(
                     "Recipients (\(meeting.recipients.filter(\.included).count) of \(meeting.recipients.count))",
@@ -215,6 +216,7 @@ private struct RecipientsEditor: View {
                     Label("\(attendee.name.isEmpty ? attendee.email : "\(attendee.name) <\(attendee.email)>")", systemImage: "plus.circle")
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(attendee.name.isEmpty ? "Add \(attendee.email)" : "Add \(attendee.name), \(attendee.email)")
             }
         }
         .font(Theme.interface)

@@ -95,7 +95,7 @@ struct RecapEditor: View {
                 .padding(Space.l)
                 .frame(maxWidth: .infinity)
             } else if meeting.status == .ready {
-                Text("No recap yet.")
+                Text("No recap yet")
                     .font(Theme.reading)
                     .foregroundStyle(Theme.secondaryText)
                     .padding(Space.l)
