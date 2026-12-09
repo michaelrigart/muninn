@@ -3,7 +3,7 @@
 > **For agentic workers:** run with the `plan-run` skill (subagent-driven). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** Implemented — PR #13 (predicted)
+**Status:** Implemented — [PR #13](https://github.com/michaelrigart/muninn/pull/13)
 **Goal:** The Meeting menu, the sign-in sheet's code expiry and "Copied", and an accessibility, copy
 and minimum-size sweep over the Meetings, Activity and Live transcript windows, the sign-in sheet
 and the Email recap sheet. The sweep changes no behaviour.
@@ -62,7 +62,7 @@ on it). Increment 1, PR #11, merged.
    key equivalent. `PlaybackKeys` stays as it is: it still takes Space first wherever it does today,
    so a press never toggles twice. Where it doesn't (a popover, a focused control that ignores
    Space), the menu item plays or pauses, as the spec's "when no text field has focus" allows; like
-   `PlaybackKeys`, it ignores a held key's repeats. ⌘⌫: the main menu takes it before an editable
+   `PlaybackKeys`, it ignores a held key's repeats, as every Meeting menu item does. ⌘⌫: the main menu takes it before an editable
    text view, so `TextEditingKeys` (a local key-down monitor installed at launch) sends ⌘⌫ to the
    window when an editable text view is first responder, and amendment 5 holds. A first spike with
    synthetic events (`NSApp.postEvent`) showed ⌘⌫ reaching the text view; events posted through the
@@ -372,7 +372,9 @@ sighted user sees beyond the named copy, skip it and say so in the report.
    list focused, Space plays and pauses (acceptance 9). With Full Keyboard Access on, Space on a
    focused toolbar button, the View picker or Back 15 seconds presses that control and doesn't
    toggle playback. Space in the due-date or account-and-client popover goes to its focused control
-   or plays or pauses once; holding Space never toggles over and over.
+   or plays or pauses once; holding Space never toggles over and over. ⌘⌫ in a recap field with
+   Caps Lock on deletes too. Typing fast in a recap field of a long meeting (about 90 minutes)
+   doesn't stutter.
 3. ⌘F on the Recap tab: the Transcript tab opens with its find bar focused. ⌘F on the Transcript
    tab: the find bar.
 4. With the Activity window or Settings in front, or the Email recap sheet open, the Meeting menu
