@@ -60,7 +60,7 @@ public enum HotkeyLabel {
         let stored = hotkey.key.uppercased()
         guard !isDigitOrFunctionKey(stored),
               let code = HotkeyParser.carbon(Hotkey(key: stored, modifiers: ["command"]))?.keyCode,
-              let source = layout ?? TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let source = layout ?? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
               let typed = typed(keyCode: UInt16(code), layout: source)
         else { return stored }
         return typed
@@ -73,7 +73,7 @@ public enum HotkeyLabel {
         guard let stored = HotkeyParser.key(forKeyCode: keyCode) else { return nil }
         if isDigitOrFunctionKey(stored) { return stored }
         let isLetterPosition = stored.count == 1 && stored.first?.isLetter == true
-        guard let source = layout ?? TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+        guard let source = layout ?? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
               let typed = typed(keyCode: UInt16(keyCode), layout: source)
         else { return isLetterPosition ? stored : nil }
         guard typed.count == 1, typed.first?.isLetter == true else { return nil }
