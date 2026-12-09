@@ -55,19 +55,18 @@ on it). Increment 1, PR #11, merged.
    before it acts.
 2. **Space needs no gating; ⌘⌫ does.** Space: AppKit hands a space to an editable text view (a
    SwiftUI `TextField`'s field editor included) and to a focused button before it tries the main
-   menu's key equivalents. Real key events confirmed it on the macOS 27.2 SDK: with an editable
-   text view or a `TextField` first responder, the Space item did not fire and a space was typed;
-   with a focused `NSButton`, Space pressed the button and the menu item did not fire; with no
-   first responder, the Space item fired; ⌘E and ⌘F fired from inside a text view. So the Space
-   item is a plain key equivalent. `PlaybackKeys` stays as it is: it still takes Space first
-   wherever it does today, so a press never toggles twice. Where it doesn't (a popover, a focused
-   control that ignores Space), the menu item plays or pauses, as the spec's "when no text field
-   has focus" allows; like `PlaybackKeys`, it ignores a held key's repeats. ⌘⌫: the main menu takes
-   it before an editable text view, so `TextEditingKeys` (a local key-down monitor installed at
-   launch) sends ⌘⌫ to the window when an editable text view is first responder, and amendment 5
-   holds. The first spike's ⌘⌫ result came from synthetic events posted with `NSApp.postEvent`,
-   which never refreshed the menu's items, so the item was disabled; real key events showed the
-   menu wins. Acceptance 9 stays a check by hand.
+   menu's key equivalents. Real key events, posted through the window server, confirmed it on the
+   macOS 27.2 SDK: with an editable text view or a `TextField` first responder, the Space item did
+   not fire and a space was typed; with a focused `NSButton`, Space pressed the button and the menu
+   item did not fire; with no first responder, the Space item fired. So the Space item is a plain
+   key equivalent. `PlaybackKeys` stays as it is: it still takes Space first wherever it does today,
+   so a press never toggles twice. Where it doesn't (a popover, a focused control that ignores
+   Space), the menu item plays or pauses, as the spec's "when no text field has focus" allows; like
+   `PlaybackKeys`, it ignores a held key's repeats. ⌘⌫: the main menu takes it before an editable
+   text view, so `TextEditingKeys` (a local key-down monitor installed at launch) sends ⌘⌫ to the
+   window when an editable text view is first responder, and amendment 5 holds. A first spike with
+   synthetic events (`NSApp.postEvent`) showed ⌘⌫ reaching the text view; events posted through the
+   window server showed the menu takes it. Acceptance 9 stays a check by hand.
 3. **The menu acts on the meeting the Meetings window shows,** only while that window is key and no
    sheet covers it. `MeetingDetail` publishes `MeetingMenuActions` with `.focusedSceneValue`, and
    publishes nil while the Email recap sheet shows, so the menu is disabled with the Activity
