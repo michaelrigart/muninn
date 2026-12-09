@@ -591,7 +591,7 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
    record → same place. Drag it and stop within half a second, quit, relaunch, record → the new
    place. Drag it to an external display, stop, unplug the display, record again without
    relaunching → top centre. With the pill showing on an external display, unplug it, quit,
-   relaunch, record → the pill opens where you last dragged it, not where macOS moved it.
+   relaunch, record → top centre, not where macOS moved it.
 7. The menu: while recording, "Recording · <time>"; while processing, the step; "1 meeting needs
    attention" opens the list; a long notice stays one line and opens Activity; Recent lists five
    meetings with time and dot; Show live transcript only while recording; ⌘O, ⌘, and ⌘Q work and
