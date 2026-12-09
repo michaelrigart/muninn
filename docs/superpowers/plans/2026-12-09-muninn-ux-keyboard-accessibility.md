@@ -3,7 +3,7 @@
 > **For agentic workers:** run with the `plan-run` skill (subagent-driven). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** In progress
+**Status:** Implemented — PR #13 (predicted)
 **Goal:** The Meeting menu, the sign-in sheet's code expiry and "Copied", and an accessibility, copy
 and minimum-size sweep over the Meetings, Activity and Live transcript windows, the sign-in sheet
 and the Email recap sheet. The sweep changes no behaviour.
