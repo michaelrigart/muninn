@@ -577,17 +577,21 @@ Where a check says so, quit Muninn first, then start it on a scratch settings fo
    shows ⌃⌥⌘R. Click it again: ⌃⌥⌘F → "⌃⌥⌘F is already the flag shortcut"; ⌘Q → "Use two of
    control, option and command" and Muninn doesn't quit; ⌃⌥⌘G → saved. Click it, then click into the Meetings window
    and type: listening has ended and nothing was saved. Esc cancels. With an AZERTY layout, the
-   key labelled A shows as A. Afterwards ⌃⌥⌘G works from any app.
+   key labelled A shows as A. With a Russian layout active, the shortcuts show Latin letters, and
+   the Russian keys on the US ;, , and [ positions are refused. Afterwards ⌃⌥⌘G works from any app.
 3. With ⌃⌥⌘G as Record: idle → a conversation starts; press again while it records → nothing; stop
    it. A call offered → the press records it. Decline a call, press → a conversation starts, not
    the call. During the all-audio question → nothing (acceptance 9).
 4. With the call prompt showing, type Return in the call app's chat: nothing starts (acceptance 9).
 5. The call prompt shows under Muninn's menu bar icon; with the icon hidden behind the notch or by
    a menu bar manager, at the top right of the screen with the pointer, never under the notch; on
-   a second display, on that display.
+   a second display, on that display. With two displays, decline a prompt with the pointer on one
+   display, move the pointer to the other, and the next prompt shows there.
 6. The pill: pause, resume ("Paused" shows), flag (the count goes up); drag it, quit, relaunch,
-   record → same place. Drag it to an external display, stop, unplug the display, record again
-   without relaunching → top centre.
+   record → same place. Drag it and stop within half a second, quit, relaunch, record → the new
+   place. Drag it to an external display, stop, unplug the display, record again without
+   relaunching → top centre. With the pill showing on an external display, unplug it, quit,
+   relaunch, record → the pill opens where you last dragged it, not where macOS moved it.
 7. The menu: while recording, "Recording · <time>"; while processing, the step; "1 meeting needs
    attention" opens the list; a long notice stays one line and opens Activity; Recent lists five
    meetings with time and dot; Show live transcript only while recording; ⌘O, ⌘, and ⌘Q work and
