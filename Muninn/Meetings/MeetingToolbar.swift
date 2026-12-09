@@ -27,7 +27,7 @@ struct MeetingToolbar: ToolbarContent {
     let openEmailRecap: () -> Void
 
     private var context: MeetingCommandContext {
-        model.commandContext(for: meeting, hasRecap: summary != nil)
+        model.commandContext(for: meeting, hasRecap: summary != nil, hasTranscript: hasTranscript)
     }
 
     var body: some ToolbarContent {
@@ -47,7 +47,7 @@ struct MeetingToolbar: ToolbarContent {
             .accessibilityLabel("View")
         }
         if tab == .transcript {
-            let noTranscript = hasTranscript ? nil : "There's no transcript yet"
+            let noTranscript = MeetingCommands.disabledReason(.find, context)
             ToolbarItemGroup(placement: .primaryAction) {
                 Picker("Transcript view", selection: $transcriptMode) {
                     ForEach(TranscriptMode.allCases, id: \.self) { mode in
@@ -61,11 +61,10 @@ struct MeetingToolbar: ToolbarContent {
                 .accessibilityLabel("Transcript view")
 
                 Button {
-                    transcript.showFind()
+                    transcript.requestFind()
                 } label: {
                     Label("Search", systemImage: "magnifyingglass")
                 }
-                .keyboardShortcut("f")
                 .disabled(noTranscript != nil)
                 .help(noTranscript ?? "Search the transcript")
 

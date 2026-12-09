@@ -51,11 +51,34 @@ private enum MenuBarIcon {
 
 struct MeetingsCommands: Commands {
     let model: AppModel
+    @FocusedValue(\.meetingMenu) private var actions
 
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Button("Reload") { model.reloadMeetings() }
         }
+        CommandMenu("Meeting") {
+            menuItem(actions?.regenerateTitle ?? "Regenerate", actions?.regenerate)
+                .keyboardShortcut("r")
+            menuItem("Email recap…", actions?.emailRecap)
+                .keyboardShortcut("d")
+            menuItem("File in Obsidian", actions?.obsidian)
+                .keyboardShortcut("e")
+            Divider()
+            menuItem(actions?.isPlaying == true ? "Pause" : "Play", actions?.playPause)
+                .keyboardShortcut(.space, modifiers: [])
+            menuItem("Find…", actions?.find)
+                .keyboardShortcut("f")
+            Divider()
+            menuItem("Move to Trash…", actions?.moveToTrash)
+                .keyboardShortcut(.delete)
+        }
+    }
+
+    private func menuItem(_ title: String, _ item: MeetingMenuActions.Item?) -> some View {
+        Button(title) { item?.run() }
+            .disabled(item == nil || item?.disabledReason != nil)
+            .help(ifPresent: item?.disabledReason)
     }
 }
 

@@ -120,6 +120,7 @@ struct MeetingDetail: View {
                 openEmailRecap: { showingEmailRecap = true }
             )
         }
+        .focusedSceneValue(\.meetingMenu, showingEmailRecap ? nil : menuActions)
         .sheet(isPresented: $showingEmailRecap) { EmailRecapSheet(meeting: meeting, summary: summary) }
         .onReceive(player.seeks) { _ in
             if player.meetingID == meeting.id { transcriptController.following = true }
@@ -147,6 +148,46 @@ struct MeetingDetail: View {
             lanes = transcript.map(PlaybackLanes.lanes(for:)) ?? []
             speakerIndices = transcript.map(SpeakerColours.indices(for:)) ?? [:]
             adoptDocument()
+        }
+    }
+
+    private var menuActions: MeetingMenuActions {
+        let context = model.commandContext(for: meeting, hasRecap: summary != nil, hasTranscript: transcript != nil)
+        let engine = MeetingCommands.regenerateEngine(for: meeting, defaultEngine: model.settings.defaultEngine)
+        let id = meeting.id
+        return MeetingMenuActions(
+            regenerateTitle: MeetingCommands.regenerateTitle(engine),
+            regenerate: .init(disabledReason: MeetingCommands.disabledReason(.regenerate, context)) {
+                model.regenerate(id, engine: engine)
+            },
+            emailRecap: .init(disabledReason: MeetingCommands.disabledReason(.emailRecap, context)) {
+                showingEmailRecap = true
+            },
+            obsidian: .init(disabledReason: MeetingCommands.disabledReason(.obsidian, context)) {
+                model.exportToObsidian(id)
+            },
+            isPlaying: player.isPlaying && canPlay,
+            playPause: .init(disabledReason: playDisabledReason) {
+                if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+                player.toggle()
+            },
+            find: .init(disabledReason: MeetingCommands.disabledReason(.find, context)) {
+                tab = .transcript
+                transcriptController.requestFind()
+            },
+            moveToTrash: .init(disabledReason: MeetingCommands.disabledReason(.moveToTrash, context)) {
+                model.trashMeeting(id)
+            }
+        )
+    }
+
+    private var playDisabledReason: String? {
+        if canPlay { return nil }
+        if meeting.status == .recording { return "Stop the recording first" }
+        switch player.meetingID == meeting.id ? player.state : .loading {
+        case .unavailable: return "The recording for this meeting isn't available"
+        case .failed: return "The recording couldn't be loaded"
+        default: return "The recording is still loading"
         }
     }
 
