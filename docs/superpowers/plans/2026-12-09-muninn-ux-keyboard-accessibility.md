@@ -220,10 +220,13 @@ on it). Increment 1, PR #11, merged.
   - emailRecap: reason `.emailRecap`, sets `showingEmailRecap = true` (what the toolbar button does);
   - obsidian: reason `.obsidian`, runs `model.exportToObsidian(meeting.id)`;
   - playPause: no reason when `canPlay`; otherwise "Stop the recording first" while the meeting
-    records, "The recording for this meeting isn't available" when `player.state` is
-    `.unavailable`, "The recording couldn't be loaded" when `.failed`, else "The recording is still
-    loading". It runs `player.toggle()`, except that it returns at once when
-    `NSApp.currentEvent?.isARepeat == true`, so holding Space doesn't toggle over and over;
+    records, else by the player's state for this meeting, read as `PlayerBar` reads it
+    (`player.meetingID == meeting.id ? player.state : .loading`): "The recording for this meeting
+    isn't available" when `.unavailable`, "The recording couldn't be loaded" when `.failed`, else
+    "The recording is still loading". It runs `player.toggle()`, except that it returns at once
+    when `if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat`, so holding
+    Space doesn't toggle over and over (`isARepeat` raises on any event but a key event, and a
+    click on the menu item has a mouse event current);
     `isPlaying: player.isPlaying && canPlay`;
   - find: reason `.find`, sets `tab = .transcript`, then `transcriptController.requestFind()`;
   - moveToTrash: reason `.moveToTrash`, runs `model.trashMeeting(meeting.id)`.
