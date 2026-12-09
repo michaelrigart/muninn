@@ -499,6 +499,18 @@ func aRecorderTakesLettersAndFunctionKeysOnEveryLayout(id: String) throws {
     #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_M, layout: us) == "M")
 }
 
+@MainActor @Test func hotkeyLabelFollowsQWERTYWhenCommandIsHeldOnDvorakQwertyCommand() throws {
+    let layout = try #require(keyboardLayout("com.apple.keylayout.DVORAK-QWERTYCMD"))
+    #expect(HotkeyLabel.key(Hotkey(key: "R", modifiers: ["control", "option", "command"]), layout: layout) == "R")
+    #expect(HotkeyLabel.key(Hotkey(key: "R", modifiers: ["control", "option", "shift"]), layout: layout) == "P")
+}
+
+@MainActor @Test func aRecorderJudgesAKeyByWhatItTypesWithTheModifiersHeld() throws {
+    let layout = try #require(keyboardLayout("com.apple.keylayout.DVORAK-QWERTYCMD"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, modifiers: ["control", "option"], layout: layout) == "Semicolon")
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, modifiers: ["control", "command"], layout: layout) == nil)
+}
+
 @Test func hotkeyParserRegistersAPunctuationPositionByItsStoredName() {
     #expect(HotkeyParser.carbon(Hotkey(key: "Semicolon", modifiers: ["command"]))?.keyCode == UInt32(kVK_ANSI_Semicolon))
     #expect(HotkeyParser.key(forKeyCode: kVK_ANSI_Semicolon) == "Semicolon")

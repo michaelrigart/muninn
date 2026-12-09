@@ -61,7 +61,7 @@ public enum HotkeyLabel {
         guard !isDigitOrFunctionKey(stored),
               let code = HotkeyParser.carbon(Hotkey(key: stored, modifiers: ["command"]))?.keyCode,
               let source = layout ?? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let typed = typed(keyCode: UInt16(code), layout: source)
+              let typed = typed(keyCode: UInt16(code), command: holdsCommand(hotkey.modifiers), layout: source)
         else { return stored }
         return typed
     }
@@ -69,12 +69,12 @@ public enum HotkeyLabel {
     /// The stored name of the key at `keyCode` when a recorder may take it: a digit or F1 to F12, or a key that types
     /// a letter on `layout` (a letter position with no printable layout data counts as its US letter). Nil for any
     /// other key.
-    public static func recordableKey(forKeyCode keyCode: Int, layout: TISInputSource? = nil) -> String? {
+    public static func recordableKey(forKeyCode keyCode: Int, modifiers: [String] = [], layout: TISInputSource? = nil) -> String? {
         guard let stored = HotkeyParser.key(forKeyCode: keyCode) else { return nil }
         if isDigitOrFunctionKey(stored) { return stored }
         let isLetterPosition = stored.count == 1 && stored.first?.isLetter == true
         guard let source = layout ?? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let typed = typed(keyCode: UInt16(keyCode), layout: source)
+              let typed = typed(keyCode: UInt16(keyCode), command: holdsCommand(modifiers), layout: source)
         else { return isLetterPosition ? stored : nil }
         guard typed.count == 1, typed.first?.isLetter == true else { return nil }
         return stored
@@ -93,7 +93,11 @@ public enum HotkeyLabel {
         return name.uppercased().hasPrefix("F") && Int(name.dropFirst()) != nil
     }
 
-    private static func typed(keyCode: UInt16, layout: TISInputSource) -> String? {
+    private static func holdsCommand(_ modifiers: [String]) -> Bool {
+        modifiers.contains { $0.lowercased() == "command" }
+    }
+
+    private static func typed(keyCode: UInt16, command: Bool, layout: TISInputSource) -> String? {
         guard let pointer = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData) else { return nil }
         let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
         guard let bytes = CFDataGetBytePtr(data) else { return nil }
@@ -102,7 +106,7 @@ public enum HotkeyLabel {
         var length = 0
         let status = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
             UCKeyTranslate(
-                layout, keyCode, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                layout, keyCode, UInt16(kUCKeyActionDisplay), command ? (UInt32(cmdKey) >> 8) & 0xFF : 0, UInt32(LMGetKbdType()),
                 OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, characters.count, &length, &characters
             )
         }
