@@ -7,7 +7,7 @@ import SwiftUI
 final class SignInFlow: ObservableObject {
     enum Phase {
         case starting
-        case waiting(DeviceCodePrompt)
+        case waiting(DeviceCodePrompt, expiresAt: Date)
         case finishing
         case done([String])
         case failed(Problem)
@@ -49,7 +49,7 @@ final class SignInFlow: ObservableObject {
         let tokens: TokenSet
         do {
             let prompt = try await authenticator.start()
-            phase = .waiting(prompt)
+            phase = .waiting(prompt, expiresAt: Date().addingTimeInterval(TimeInterval(prompt.expiresIn)))
             tokens = try await authenticator.poll(prompt)
         } catch {
             fail(error)
@@ -96,9 +96,10 @@ struct SignInSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Sign in to \(account.displayName)")
-                .font(.title2)
+                .font(Theme.subject)
+                .accessibilityAddTraits(.isHeader)
             content
             HStack {
                 Spacer()
@@ -118,7 +119,7 @@ struct SignInSheet: View {
                 }
             }
         }
-        .padding(20)
+        .padding(Space.l)
         .frame(width: 440)
         .onAppear { flow.start() }
         .onDisappear { flow.cancel() }
@@ -129,17 +130,23 @@ struct SignInSheet: View {
         switch flow.phase {
         case .starting:
             progress("Requesting a sign-in code")
-        case .waiting(let prompt):
-            VStack(alignment: .leading, spacing: 12) {
+        case .waiting(let prompt, let expiresAt):
+            VStack(alignment: .leading, spacing: Space.s) {
                 Text("Open the link below and enter this code:")
-                HStack(spacing: 12) {
+                HStack(spacing: Space.s) {
                     Text(prompt.userCode)
                         .font(.system(size: 32, weight: .semibold, design: .monospaced))
                         .textSelection(.enabled)
-                    Button("Copy") {
+                        .accessibilityLabel(prompt.userCode.map(String.init).joined(separator: " "))
+                    CopyButton(part: "code", help: "Copy the code", disabledReason: nil) {
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(prompt.userCode, forType: .string)
+                        return NSPasteboard.general.setString(prompt.userCode, forType: .string)
                     }
+                }
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(SignInText.expiry(remaining: expiresAt.timeIntervalSince(context.date)))
+                        .font(Theme.meta)
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 Button(prompt.verificationURI.absoluteString) {
                     NSWorkspace.shared.open(prompt.verificationURI)
@@ -150,12 +157,15 @@ struct SignInSheet: View {
         case .finishing:
             progress("Reading your profile")
         case .done(let addresses):
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Signed in", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: Space.s) {
+                Label {
+                    Text("Signed in").foregroundStyle(Theme.primaryText)
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.success)
+                }
                 if !addresses.isEmpty {
                     Text("Your addresses: \(addresses.joined(separator: ", "))")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                 }
             }
         case .failed(let problem):
@@ -167,9 +177,10 @@ struct SignInSheet: View {
     }
 
     private func progress(_ text: String) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             ProgressView().controlSize(.small)
-            Text(text).foregroundStyle(.secondary)
+            Text(text).foregroundStyle(Theme.secondaryText)
         }
+        .accessibilityElement(children: .combine)
     }
 }
