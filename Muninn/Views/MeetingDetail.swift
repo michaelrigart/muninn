@@ -152,7 +152,7 @@ struct MeetingDetail: View {
     }
 
     private var menuActions: MeetingMenuActions {
-        let context = model.commandContext(for: meeting, hasRecap: summary != nil, hasTranscript: transcript != nil)
+        let context = model.commandContext(for: meeting, hasRecap: summary != nil, includePreviousRecap: false, hasTranscript: transcript != nil)
         let engine = MeetingCommands.regenerateEngine(for: meeting, defaultEngine: model.settings.defaultEngine)
         let id = meeting.id
         return MeetingMenuActions(
@@ -168,7 +168,6 @@ struct MeetingDetail: View {
             },
             isPlaying: player.isPlaying && canPlay,
             playPause: .init(disabledReason: playDisabledReason) {
-                if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
                 player.toggle()
             },
             find: .init(disabledReason: MeetingCommands.disabledReason(.find, context)) {

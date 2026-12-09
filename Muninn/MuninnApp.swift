@@ -77,7 +77,10 @@ struct MeetingsCommands: Commands {
     }
 
     private func menuItem(_ title: String, _ item: MeetingMenuActions.Item?) -> some View {
-        Button(title) { item?.run() }
+        Button(title) {
+            if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+            item?.run()
+        }
             .disabled(item == nil || item?.disabledReason != nil)
             .help(ifPresent: item?.disabledReason)
     }
