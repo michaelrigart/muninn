@@ -137,7 +137,7 @@ final class PanelHost<Content: View> {
         let size = hosting.fittingSize
         guard size.width > 0, size.height > 0 else { return }
         if placed, panel.contentRect(forFrameRect: panel.frame).size == size { return }
-        let topLeft = placed ? currentTopLeft : place(size)
+        let topLeft = placed ? PanelPlacement.keptInside(currentTopLeft, size: size, screens: Screens.areas) : place(size)
         adjusting = true
         panel.setContentSize(size)
         panel.setFrameTopLeftPoint(topLeft)

@@ -108,6 +108,27 @@ import Testing
         #expect(PanelPlacement.belowIcon(icon, size: size, screens: [plain]) == CGPoint(x: 1042, y: 867))
     }
 
+    @Test func keptInsideMovesAPanelBackFromTheRightEdge() {
+        #expect(PanelPlacement.keptInside(CGPoint(x: 1300, y: 875), size: CGSize(width: 340, height: 40), screens: [plain]) == CGPoint(x: 1100, y: 875))
+    }
+
+    @Test func keptInsideMovesAPanelUpFromTheBottomEdge() {
+        #expect(PanelPlacement.keptInside(CGPoint(x: 100, y: 150), size: CGSize(width: 340, height: 200), screens: [plain]) == CGPoint(x: 100, y: 200))
+    }
+
+    @Test func keptInsideLeavesAPanelThatFitsWhereItIs() {
+        #expect(PanelPlacement.keptInside(CGPoint(x: 1100, y: 875), size: size, screens: [plain]) == CGPoint(x: 1100, y: 875))
+        #expect(PanelPlacement.keptInside(CGPoint(x: 100, y: 500), size: size, screens: [plain]) == CGPoint(x: 100, y: 500))
+    }
+
+    @Test func keptInsideLeavesAPointOnNoScreenAlone() {
+        #expect(PanelPlacement.keptInside(CGPoint(x: 5000, y: 875), size: size, screens: [plain]) == CGPoint(x: 5000, y: 875))
+    }
+
+    @Test func keptInsideKeepsTheTopLeftOfAPanelLargerThanTheScreen() {
+        #expect(PanelPlacement.keptInside(CGPoint(x: 300, y: 500), size: CGSize(width: 2000, height: 1000), screens: [plain]) == CGPoint(x: 0, y: 875))
+    }
+
     private let behindNotch = CGRect(x: 700, y: 950, width: 24, height: 32)
     private let besideNotchIcon = CGRect(x: 1200, y: 950, width: 24, height: 32)
     private let onSecond = CGRect(x: 2900, y: 1055, width: 24, height: 25)
