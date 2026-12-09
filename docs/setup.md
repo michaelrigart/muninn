@@ -74,18 +74,22 @@ Prompts for `Muninn` (bundle id `com.michaelrigart.muninn`):
 
 | Permission | What triggers it | Where to change it |
 |---|---|---|
-| Notifications | first launch of the app | System Settings > Notifications > Muninn |
+| Notifications | the first time Muninn has a recap ready or a meeting needs you | System Settings > Notifications > Muninn |
 | Local Network | first contact with the Network Mac. A denial looks exactly like an unreachable Network Mac. | System Settings > Privacy & Security > Local Network |
 | Microphone | the first time a recording starts and opens your mic | System Settings > Privacy & Security > Microphone |
 | System Audio Recording | the first time Muninn taps another app's audio (a call) | System Settings > Privacy & Security > Screen & System Audio Recording, in the "System Audio Recording Only" list |
 
-Settings > Permissions shows the Microphone status (Allowed / Denied / Not requested yet) and
-has an "Open Microphone settings" and an "Open System Audio Recording settings" button. macOS
-does not report the system-audio permission, so that tab can only tell you it is requested on
-the first call recording. To trigger the Microphone prompt without a call: menu bar > "Record a
-conversation…" (mic only; stop it right after). The System Audio Recording prompt needs a
-real call: accept the "Record call in <app>" offer when one is detected. Quit and reopen Muninn
-after changing a permission if it does not take effect.
+Settings > Permissions shows all four permissions as cards, each with a button to its pane in
+System Settings. It shows the state of Microphone (Allowed, Denied, Restricted or Not asked yet)
+and of Notifications (Allowed, Off or Not asked yet). macOS does not report System Audio
+Recording or Local Network, so those cards say so. macOS asks for System Audio Recording the
+first time Muninn records a call. If it is denied, the call's side of the recording is silent,
+and after a minute the recording pill warns that it hears no call audio. macOS asks for Local
+Network the first time Muninn contacts the Network Mac. If it is denied, the Network Mac's
+card says it can't be reached. To trigger the Microphone prompt without a call: menu bar >
+"Record a conversation" (mic only; stop it right after). The System Audio Recording prompt needs
+a real call: accept the "Record call in <app>" offer when one is detected. Quit and reopen
+Muninn after changing a permission if it does not take effect.
 
 Other prompts that can appear, depending on what you use:
 

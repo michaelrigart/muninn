@@ -1,7 +1,7 @@
 import Foundation
 import MuninnCore
 
-/// The values that change several times a second. Only the pill and the live transcript window observe this, so the menu and the App scene don't re-render with it.
+/// The values that change several times a second. Only the pill, the live transcript window and the menu's recording line observe this, so the rest of the menu and the App scene don't re-render with it.
 @MainActor
 final class LiveMetrics: ObservableObject {
     static let textLimit = 4000

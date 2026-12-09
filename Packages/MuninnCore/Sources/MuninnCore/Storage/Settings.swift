@@ -73,6 +73,28 @@ public struct Hotkey: Codable, Equatable, Sendable {
         try self.init(from: decoder, defaults: Settings.defaults.flagHotkey)
     }
 
+    private static let modifierOrder: [(name: String, symbol: String, word: String)] = [
+        ("control", "⌃", "Control"), ("option", "⌥", "Option"), ("shift", "⇧", "Shift"), ("command", "⌘", "Command"),
+    ]
+
+    private var sortedModifiers: [(name: String, symbol: String, word: String)] {
+        let stored = Set(modifiers.map { $0.lowercased() })
+        return Self.modifierOrder.filter { stored.contains($0.name) }
+    }
+
+    public func symbols(keyLabel: String? = nil) -> String {
+        sortedModifiers.map(\.symbol).joined() + (keyLabel ?? key)
+    }
+
+    public func spoken(keyLabel: String? = nil) -> String {
+        (sortedModifiers.map(\.word) + [keyLabel ?? key]).joined(separator: "-")
+    }
+
+    public func hasSameKeys(as other: Hotkey) -> Bool {
+        key.lowercased() == other.key.lowercased()
+            && Set(modifiers.map { $0.lowercased() }) == Set(other.modifiers.map { $0.lowercased() })
+    }
+
     init(from decoder: Decoder, defaults: Hotkey) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         key = c.lossy(String.self, .key, default: defaults.key)
@@ -118,6 +140,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var dictionary: [String]
     public var watchList: [String]
     public var flagHotkey: Hotkey
+    public var recordHotkey: Hotkey
     public var showPill: Bool
     public var liveModel: String
     public var finalModel: String
@@ -142,6 +165,7 @@ public struct Settings: Codable, Equatable, Sendable {
         dictionary: [String],
         watchList: [String],
         flagHotkey: Hotkey,
+        recordHotkey: Hotkey = Settings.defaultRecordHotkey,
         showPill: Bool,
         liveModel: String,
         finalModel: String,
@@ -167,6 +191,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.dictionary = dictionary
         self.watchList = watchList
         self.flagHotkey = flagHotkey
+        self.recordHotkey = recordHotkey
         self.showPill = showPill
         self.liveModel = liveModel
         self.finalModel = finalModel
@@ -178,6 +203,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var hasVault: Bool {
         !vaultPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    public static let defaultRecordHotkey = Hotkey(key: "R", modifiers: ["control", "option", "command"])
 
     public static let defaults = Settings(
         defaultEngine: .macbook,
@@ -203,6 +230,7 @@ public struct Settings: Codable, Equatable, Sendable {
             "com.apple.Safari", "org.mozilla.firefox", "com.microsoft.edgemac", "company.thebrowser.Browser",
         ],
         flagHotkey: Hotkey(key: "F", modifiers: ["control", "option", "command"]),
+        recordHotkey: defaultRecordHotkey,
         showPill: true,
         liveModel: "parakeet-v3",
         finalModel: "parakeet-v3",
@@ -230,6 +258,8 @@ public struct Settings: Codable, Equatable, Sendable {
         dictionary = c.lossy([String].self, .dictionary, default: d.dictionary)
         watchList = c.lossy([String].self, .watchList, default: d.watchList)
         flagHotkey = Self.merged(c, .flagHotkey, default: d.flagHotkey) { try Hotkey(from: $0, defaults: $1) }
+        let recordDefault = !c.contains(.recordHotkey) && flagHotkey.hasSameKeys(as: Settings.defaultRecordHotkey) ? d.flagHotkey : d.recordHotkey
+        recordHotkey = Self.merged(c, .recordHotkey, default: recordDefault) { try Hotkey(from: $0, defaults: $1) }
         showPill = c.lossy(Bool.self, .showPill, default: d.showPill)
         liveModel = c.lossy(String.self, .liveModel, default: d.liveModel)
         finalModel = c.lossy(String.self, .finalModel, default: d.finalModel)

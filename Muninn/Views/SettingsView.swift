@@ -1,8 +1,5 @@
 import AppKit
-import AVFoundation
 import MuninnCore
-import MuninnSpeech
-import MuninnSystem
 import SwiftUI
 
 struct SettingsView: View {
@@ -68,9 +65,9 @@ struct SettingsView: View {
         case .engines: EnginesPane()
         case .accounts: AccountsPane()
         case .obsidian: ObsidianTab()
-        case .recording: RecordingTab()
+        case .recording: RecordingPane()
         case .vocabulary: VocabularyPane()
-        case .permissions: PermissionsTab()
+        case .permissions: PermissionsPane()
         }
     }
 }
@@ -164,83 +161,6 @@ private struct ObsidianTab: View {
     }
 }
 
-// MARK: - Recording
-
-private struct RecordingTab: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        let settings = model.editedSettings
-        Form {
-            Section("Watch list") {
-                DebouncedText(
-                    "Bundle identifiers, one per line",
-                    id: "recording.watchList",
-                    value: settings.watchList.joined(separator: "\n"),
-                    multiline: true
-                ) { text in
-                    { $0.watchList = SettingsValidation.lines(text) }
-                }
-            }
-            Section("Flag") {
-                DebouncedText(
-                    "Flag hotkey",
-                    id: "recording.flagHotkey",
-                    value: HotkeyText.format(settings.flagHotkey),
-                    validate: SettingsValidation.hotkey
-                ) { text in
-                    guard let hotkey = HotkeyText.parse(text) else { return nil }
-                    return { $0.flagHotkey = hotkey }
-                }
-                if let hotkeyError = model.hotkeyError {
-                    ProblemCard(
-                        problem: hotkeyError,
-                        compact: true,
-                        handlers: ProblemHandlers(),
-                        showInActivity: { model.showInActivity(hotkeyError) }
-                    )
-                }
-                Toggle("Show the recording pill", isOn: model.settingsBinding(\.showPill))
-            }
-            Section("Echo") {
-                Toggle("Echo cancellation (use when on speakers)", isOn: model.settingsBinding(\.recording.voiceProcessing))
-                SettingsHelp("Removes the call from the microphone track when the call plays on the laptop speakers. It applies from the next recording.")
-            }
-            Section("Models") {
-                LiveModelPicker()
-                ModelPicker(title: "Final model", selection: model.settingsBinding(\.finalModel))
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-private struct LiveModelPicker: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        let ids = SpeechModelID.allCases.filter(\.supportsLive).map(\.rawValue)
-        Picker("Live model", selection: Binding(
-            get: { SpeechModelID.liveModel(named: model.editedSettings.liveModel).rawValue },
-            set: { value in model.updateSettings { $0.liveModel = value } }
-        )) {
-            ForEach(ids, id: \.self) { Text($0) }
-        }
-    }
-}
-
-private struct ModelPicker: View {
-    let title: String
-    @Binding var selection: String
-
-    var body: some View {
-        let ids = SpeechModelID.allCases.map(\.rawValue)
-        Picker(title, selection: $selection) {
-            ForEach(ids.contains(selection) ? ids : ids + [selection], id: \.self) { Text($0) }
-        }
-    }
-}
-
 // MARK: - Vocabulary
 
 private struct VocabularyPane: View {
@@ -261,54 +181,5 @@ private struct VocabularyPane: View {
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-// MARK: - Permissions
-
-private struct PermissionsTab: View {
-    @State private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-
-    var body: some View {
-        Form {
-            Section("Microphone") {
-                LabeledContent("Status") {
-                    Text(Self.statusText(microphone))
-                        .foregroundStyle(microphone == .authorized ? .green : .secondary)
-                }
-                Button("Open Microphone settings") {
-                    Self.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-                }
-            }
-            Section("System audio") {
-                Text("macOS does not report this permission. It is requested the first time you record a call.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Open System Audio Recording settings") {
-                    Self.open("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
-    }
-
-    private func refresh() {
-        microphone = AVCaptureDevice.authorizationStatus(for: .audio)
-    }
-
-    private static func statusText(_ status: AVAuthorizationStatus) -> String {
-        switch status {
-        case .authorized: "Allowed"
-        case .denied: "Denied"
-        case .restricted: "Restricted"
-        case .notDetermined: "Not requested yet"
-        @unknown default: "Unknown"
-        }
-    }
-
-    private static func open(_ string: String) {
-        if let url = URL(string: string) { NSWorkspace.shared.open(url) }
     }
 }

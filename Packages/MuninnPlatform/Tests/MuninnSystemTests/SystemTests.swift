@@ -22,26 +22,6 @@ import MuninnCore
     #expect(parsed.modifiers == UInt32(shiftKey | cmdKey))
 }
 
-@Test func hotkeyTextParsesModifiersAndKey() throws {
-    let hotkey = try #require(HotkeyText.parse("ctrl + Alt+cmd+f"))
-    #expect(hotkey == Hotkey(key: "F", modifiers: ["control", "option", "command"]))
-    #expect(HotkeyText.parse("shift+command+F5") == Hotkey(key: "F5", modifiers: ["shift", "command"]))
-}
-
-@Test func hotkeyTextRejectsMalformedInput() {
-    #expect(HotkeyText.parse("") == nil)
-    #expect(HotkeyText.parse("F") == nil)
-    #expect(HotkeyText.parse("command+") == nil)
-    #expect(HotkeyText.parse("hyper+F") == nil)
-    #expect(HotkeyText.parse("F+command") == nil)
-}
-
-@Test func hotkeyTextFormatRoundTripsDefault() throws {
-    let hotkey = Hotkey(key: "F", modifiers: ["control", "option", "command"])
-    #expect(HotkeyText.format(hotkey) == "control+option+command+F")
-    #expect(HotkeyText.parse(HotkeyText.format(hotkey)) == hotkey)
-}
-
 @Test func memoryPressureMapsRawValues() {
     #expect(SystemMemoryPressure.level(fromRaw: 1) == .normal)
     #expect(SystemMemoryPressure.level(fromRaw: 2) == .warning)
@@ -448,4 +428,90 @@ func aReadableKeyIsNeverUnreadable(secrets: Result<String?, Error>) async {
     #expect(throws: EngineClientError.invalidBaseURL(.studio)) {
         try EngineClients.endpointClient(blank, engine: .studio)
     }
+}
+
+@Test(arguments: [
+    (kVK_ANSI_R, "R"),
+    (kVK_ANSI_7, "7"),
+    (kVK_F5, "F5"),
+])
+func hotkeyParserNamesTheKeyForItsCode(code: Int, name: String) {
+    #expect(HotkeyParser.key(forKeyCode: code) == name)
+    #expect(HotkeyParser.carbon(Hotkey(key: name, modifiers: ["command"]))?.keyCode == UInt32(code))
+}
+
+@Test func hotkeyParserHasNoNameForKeysItDoesNotRegister() {
+    #expect(HotkeyParser.key(forKeyCode: kVK_Return) == nil)
+}
+
+@MainActor
+private func keyboardLayout(_ id: String) -> TISInputSource? {
+    let list = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
+    return list.first { source in
+        guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return false }
+        return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String == id
+    }
+}
+
+@MainActor @Test func hotkeyLabelFollowsTheFrenchLayoutForLetters() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.key(Hotkey(key: "Q", modifiers: ["command"]), layout: french) == "A")
+}
+
+@MainActor @Test func hotkeyLabelKeepsDigitAndFunctionKeyNamesOnTheFrenchLayout() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.key(Hotkey(key: "F5", modifiers: ["command"]), layout: french) == "F5")
+    #expect(HotkeyLabel.key(Hotkey(key: "7", modifiers: ["command"]), layout: french) == "7")
+}
+
+@MainActor @Test func hotkeyLabelOnTheUSLayoutIsTheStoredLetter() throws {
+    let us = try #require(keyboardLayout("com.apple.keylayout.US"))
+    #expect(HotkeyLabel.key(Hotkey(key: "Q", modifiers: ["command"]), layout: us) == "Q")
+}
+
+@MainActor @Test func aRecorderTakesALetterOnAPunctuationPositionOfTheLayout() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, layout: french) == "Semicolon")
+    #expect(HotkeyLabel.key(Hotkey(key: "Semicolon", modifiers: ["command"]), layout: french) == "M")
+}
+
+@MainActor @Test func aRecorderRefusesPunctuationOnTheUSLayout() throws {
+    let us = try #require(keyboardLayout("com.apple.keylayout.US"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, layout: us) == nil)
+}
+
+@MainActor @Test(arguments: ["com.apple.keylayout.US", "com.apple.keylayout.French"])
+func aRecorderTakesLettersAndFunctionKeysOnEveryLayout(id: String) throws {
+    let layout = try #require(keyboardLayout(id))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_R, layout: layout) == "R")
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_F5, layout: layout) == "F5")
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_Return, layout: layout) == nil)
+}
+
+@MainActor @Test func aRecorderRefusesALetterPositionThatTypesPunctuationOnTheLayout() throws {
+    let french = try #require(keyboardLayout("com.apple.keylayout.French"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_M, layout: french) == nil)
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Q, layout: french) == "Q")
+}
+
+@MainActor @Test func aRecorderTakesTheMLetterPositionOnTheUSLayout() throws {
+    let us = try #require(keyboardLayout("com.apple.keylayout.US"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_M, layout: us) == "M")
+}
+
+@MainActor @Test func hotkeyLabelFollowsQWERTYWhenCommandIsHeldOnDvorakQwertyCommand() throws {
+    let layout = try #require(keyboardLayout("com.apple.keylayout.DVORAK-QWERTYCMD"))
+    #expect(HotkeyLabel.key(Hotkey(key: "R", modifiers: ["control", "option", "command"]), layout: layout) == "R")
+    #expect(HotkeyLabel.key(Hotkey(key: "R", modifiers: ["control", "option", "shift"]), layout: layout) == "P")
+}
+
+@MainActor @Test func aRecorderJudgesAKeyByWhatItTypesWithTheModifiersHeld() throws {
+    let layout = try #require(keyboardLayout("com.apple.keylayout.DVORAK-QWERTYCMD"))
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, modifiers: ["control", "option"], layout: layout) == "Semicolon")
+    #expect(HotkeyLabel.recordableKey(forKeyCode: kVK_ANSI_Semicolon, modifiers: ["control", "command"], layout: layout) == nil)
+}
+
+@Test func hotkeyParserRegistersAPunctuationPositionByItsStoredName() {
+    #expect(HotkeyParser.carbon(Hotkey(key: "Semicolon", modifiers: ["command"]))?.keyCode == UInt32(kVK_ANSI_Semicolon))
+    #expect(HotkeyParser.key(forKeyCode: kVK_ANSI_Semicolon) == "Semicolon")
 }

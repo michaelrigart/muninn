@@ -288,13 +288,13 @@ import Testing
 
     private struct Convertible: ProblemConvertible {
         func problem(in context: ProblemContext) -> Problem {
-            Problems.hotkeyInUse(keys: "⌃⌥⌘F")
+            Problems.hotkeyInUse(.flag, keys: "⌃⌥⌘F")
         }
     }
 
     @Test func convertibleErrorsSpeakForThemselves() {
         let problem = translate(Convertible(), ProblemContext(stage: .savingSettings))
-        #expect(problem.title == Problems.hotkeyInUse(keys: "⌃⌥⌘F").title)
+        #expect(problem.title == Problems.hotkeyInUse(.flag, keys: "⌃⌥⌘F").title)
         #expect(problem.details.stage == .savingSettings)
         #expect(problem.details.appVersion == "test (1)" && problem.details.osVersion == "26.1")
     }

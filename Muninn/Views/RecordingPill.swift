@@ -7,14 +7,16 @@ import SwiftUI
 final class RecordingPillPanel {
     private let host: PanelHost<RecordingPillView>
 
-    init(controller: RecordingController) {
+    init(controller: RecordingController, position: RememberedPosition) {
         host = PanelHost(
             rootView: RecordingPillView(controller: controller, metrics: controller.metrics),
             movableByBackground: true,
-            resetsOnHide: false
-        ) { size, screen in
-            NSPoint(x: screen.midX - size.width / 2, y: screen.maxY - 16)
-        }
+            place: { size in
+                PanelPlacement.restored(position.load(), size: size, screens: Screens.areas)
+                    ?? PanelPlacement.topCentre(size: size, in: Screens.pointerVisibleFrame)
+            },
+            onUserMove: { position.save($0) }
+        )
     }
 
     func show() { host.show() }
@@ -26,103 +28,111 @@ struct RecordingPillView: View {
     @ObservedObject var metrics: LiveMetrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             row
             ForEach(warnings, id: \.self) { warning in
                 Text(warning)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(Theme.meta)
+                    .foregroundStyle(Theme.attentionText)
+                    .padding(.horizontal, Space.s)
+                    .padding(.vertical, Space.xs)
                     .frame(maxWidth: 300, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .background(Theme.contentBackground, in: RoundedRectangle(cornerRadius: Radius.chip))
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .fixedSize()
     }
 
-    /// The warnings worth reading at a glance, by title: a track that is no longer being saved, or a call track that went quiet.
+    /// Every interruption and the call-audio warning, as lines under the row.
     private var warnings: [String] {
-        var titles: [String] = []
-        if let interruption = controller.interruption, case .writeFailed = interruption {
-            titles.append(Problems.recordingTrackStopped(track: interruption.track.recordingName).title)
-        }
-        if let warning = controller.callAudioWarning { titles.append(warning.title) }
-        return titles
+        var lines: [String] = []
+        if let interruption = controller.interruption { lines.append(Self.warningLine(for: interruption)) }
+        if let warning = controller.callAudioWarning { lines.append(warning.title) }
+        return lines
     }
 
     private var row: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             Circle()
-                .fill(.red)
+                .fill(Theme.recording)
                 .frame(width: 10, height: 10)
                 .opacity(controller.isPaused ? 0.35 : 1)
+                .accessibilityElement()
+                .accessibilityLabel(controller.isPaused ? "Paused" : "Recording")
             if controller.isStarting {
                 ProgressView().controlSize(.small)
                 Text("Starting…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             } else {
-                Text(Self.format(metrics.elapsed))
+                Text(Timestamp.format(metrics.elapsed))
                     .monospacedDigit()
-                meter("mic.fill", level: metrics.micLevel, help: "Microphone level")
-                if !controller.isConversation {
-                    meter("speaker.wave.2.fill", level: metrics.systemLevel, help: "Call audio level")
+                if controller.isPaused {
+                    Text("Paused")
+                        .foregroundStyle(Theme.secondaryText)
                 }
-                if let interruption = controller.interruption {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.yellow)
-                        .help(Self.helpText(for: interruption))
+                meter("mic.fill", level: metrics.micLevel, label: "Your level")
+                if !controller.isConversation {
+                    meter("speaker.wave.2.fill", level: metrics.systemLevel, label: "Call level")
                 }
                 Button {
                     controller.flag()
                 } label: {
-                    HStack(spacing: 2) {
-                        Text("🚩")
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "flag.fill")
                         if controller.flagCount > 0 {
                             Text("\(controller.flagCount)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(Theme.meta)
+                                .foregroundStyle(Theme.secondaryText)
                         }
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Flag this moment")
+                .accessibilityValue(controller.flagCount > 0 ? (controller.flagCount == 1 ? "1 flag" : "\(controller.flagCount) flags") : "")
                 .help("Flag this moment")
+                Button {
+                    if controller.isPaused { controller.resume() } else { controller.pause() }
+                } label: {
+                    Image(systemName: controller.isPaused ? "play.fill" : "pause.fill")
+                }
+                .buttonStyle(.plain)
+                .disabled(controller.isFinishing)
+                .accessibilityLabel(controller.isPaused ? "Resume recording" : "Pause recording")
+                .help(controller.isPaused ? "Resume recording" : "Pause recording")
             }
             Button {
                 Task { await controller.stop() }
             } label: {
                 Image(systemName: "stop.fill")
+                    .foregroundStyle(Theme.recording)
             }
             .buttonStyle(.plain)
             .disabled(controller.isFinishing)
+            .accessibilityLabel("Stop recording")
             .help("Stop recording")
         }
     }
 
-    private func meter(_ symbol: String, level: Float, help: String) -> some View {
-        HStack(spacing: 3) {
+    private func meter(_ symbol: String, level: Float, label: String) -> some View {
+        HStack(spacing: Space.xs) {
             Image(systemName: symbol)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             LevelBar(level: level)
                 .frame(width: 32, height: 6)
         }
-        .help(help)
+        .help(label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(Int((min(max(level, 0), 1) * 100).rounded())) percent")
     }
 
-    static func format(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds)
-        let hours = total / 3600
-        let minutes = total % 3600 / 60
-        let secs = total % 60
-        return hours > 0
-            ? String(format: "%d:%02d:%02d", hours, minutes, secs)
-            : String(format: "%02d:%02d", minutes, secs)
-    }
-
-    /// What the warning icon's tooltip says. The reasons stay in the log.
-    static func helpText(for interruption: RecordingInterruption) -> String {
+    /// The line an interruption shows under the row. The reasons stay in the log.
+    static func warningLine(for interruption: RecordingInterruption) -> String {
         let track = interruption.track == .mic ? "Microphone" : "Call audio"
         switch interruption {
         case .configurationChanged: return "\(track): audio device changed, restarting"
@@ -141,7 +151,7 @@ private struct LevelBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
                 Capsule()
-                    .fill(.green)
+                    .fill(Theme.accent)
                     .frame(width: proxy.size.width * CGFloat(min(max(level, 0), 1)))
             }
         }

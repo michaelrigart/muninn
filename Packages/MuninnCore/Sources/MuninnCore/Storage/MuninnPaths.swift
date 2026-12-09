@@ -31,6 +31,10 @@ public struct MuninnPaths: Sendable {
         state.appendingPathComponent("playback.json")
     }
 
+    public var pillFile: URL {
+        state.appendingPathComponent("pill.json")
+    }
+
     public var settingsFile: URL {
         config.appendingPathComponent("settings.json")
     }
