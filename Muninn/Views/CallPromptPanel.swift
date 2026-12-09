@@ -255,8 +255,8 @@ struct CallPromptView: View {
                         Button("Dismiss") { controller.notice = nil }
                         if notice.problems.count > 1 {
                             Text("+\(notice.problems.count - 1) more")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
+                                .font(Theme.meta)
+                                .foregroundStyle(Theme.secondaryText)
                         }
                     }
                 }

@@ -33,7 +33,7 @@ struct RecordingPillView: View {
             row
             ForEach(warnings, id: \.self) { warning in
                 Text(warning)
-                    .font(.caption)
+                    .font(Theme.meta)
                     .foregroundStyle(Theme.attentionText)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, Space.xs)
@@ -86,7 +86,7 @@ struct RecordingPillView: View {
                         Image(systemName: "flag.fill")
                         if controller.flagCount > 0 {
                             Text("\(controller.flagCount)")
-                                .font(.caption)
+                                .font(Theme.meta)
                                 .foregroundStyle(Theme.secondaryText)
                         }
                     }
