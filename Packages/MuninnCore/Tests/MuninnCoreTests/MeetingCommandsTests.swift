@@ -24,11 +24,11 @@ struct MeetingCommandsTests {
 
     private static func context(
         _ meeting: Meeting = meeting(), progress: MeetingProgress = .none, hasRecap: Bool = true, hasPreviousRecap: Bool = true,
-        unsavedEdits: Bool = false, eventChanging: Bool = false
+        unsavedEdits: Bool = false, eventChanging: Bool = false, hasTranscript: Bool = true
     ) -> MeetingCommandContext {
         MeetingCommandContext(
             meeting: meeting, progress: progress, hasRecap: hasRecap, hasPreviousRecap: hasPreviousRecap,
-            unsavedEdits: unsavedEdits, eventChanging: eventChanging
+            unsavedEdits: unsavedEdits, eventChanging: eventChanging, hasTranscript: hasTranscript
         )
     }
 
@@ -105,6 +105,30 @@ struct MeetingCommandsTests {
 
     @Test(arguments: trash) func moveToTrashReasons(_ c: Case) {
         #expect(MeetingCommands.disabledReason(.moveToTrash, c.context) == c.reason)
+    }
+
+    static let find: [Case] = [
+        Case(name: "has a transcript", context: context(), reason: nil),
+        Case(name: "no transcript", context: context(hasTranscript: false), reason: "There's no transcript yet"),
+        Case(name: "recording", context: context(meeting(.recording)), reason: nil),
+        Case(name: "summarizing", context: context(meeting(.summarizing)), reason: nil),
+    ]
+
+    @Test(arguments: find) func findReasons(_ c: Case) {
+        #expect(MeetingCommands.disabledReason(.find, c.context) == c.reason)
+    }
+
+    @Test func regenerateUsesTheRequestedEngineElseTheDefault() {
+        var requested = Self.meeting()
+        requested.requestedEngine = .claude
+        #expect(MeetingCommands.regenerateEngine(for: requested, defaultEngine: .macbook) == .claude)
+        #expect(MeetingCommands.regenerateEngine(for: Self.meeting(), defaultEngine: .studio) == .studio)
+    }
+
+    @Test func regenerateTitleNamesTheEngine() {
+        #expect(MeetingCommands.regenerateTitle(.claude) == "Regenerate with Claude")
+        #expect(MeetingCommands.regenerateTitle(.macbook) == "Regenerate with This Mac")
+        #expect(MeetingCommands.regenerateTitle(.studio) == "Regenerate with Network Mac")
     }
 
     @Test func accountChangeDropsOnlyAnotherAccountsEvent() {

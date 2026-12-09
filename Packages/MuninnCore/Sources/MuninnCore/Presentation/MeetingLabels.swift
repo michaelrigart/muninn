@@ -49,6 +49,15 @@ public enum Timestamp {
         if hours > 0 { return String(format: "%d:%02d:%02d", hours, minutes, rest) }
         return String(format: "%02d:%02d", minutes, rest)
     }
+
+    /// The same whole seconds as words for VoiceOver: "1 hour 2 minutes 5 seconds".
+    public static func spoken(_ seconds: TimeInterval) -> String {
+        let total = seconds.isFinite ? Int(max(0, seconds)) : 0
+        let parts = [(total / 3600, "hour"), ((total % 3600) / 60, "minute"), (total % 60, "second")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
+        return parts.isEmpty ? "0 seconds" : parts.joined(separator: " ")
+    }
 }
 
 public enum MeetingLabels {
