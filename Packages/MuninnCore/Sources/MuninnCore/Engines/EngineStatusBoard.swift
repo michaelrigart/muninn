@@ -15,6 +15,12 @@ public struct EngineStatusBoard: Equatable, Sendable {
         return generation
     }
 
+    /// Shows `status` unless a check of the engine is running, whose result then stands.
+    public mutating func showUnlessChecking(_ engine: EngineKind, status: EngineStatus) {
+        guard statuses[engine] != .checking else { return }
+        begin(engine, status: status)
+    }
+
     public func isCurrent(_ engine: EngineKind, _ generation: Int) -> Bool {
         generations[engine] == generation
     }

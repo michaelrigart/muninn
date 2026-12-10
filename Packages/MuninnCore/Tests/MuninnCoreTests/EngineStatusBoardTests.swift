@@ -31,6 +31,25 @@ struct EngineStatusBoardTests {
         #expect(board.statuses[.claude] == .key(.missing))
     }
 
+    @Test func aKeyStateSeenWhileATestRunsLeavesTheTestAlone() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.showUnlessChecking(.claude, status: .key(.saved))
+        #expect(board.statuses[.claude] == .checking)
+        board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .reachable)
+    }
+
+    @Test func aKeyStateSeenWithNoTestRunningIsShown() {
+        var board = EngineStatusBoard()
+        board.showUnlessChecking(.claude, status: .key(.saved))
+        #expect(board.statuses[.claude] == .key(.saved))
+        let test = board.begin(.claude, status: .checking)
+        board.finish(.claude, generation: test, status: .reachable)
+        board.showUnlessChecking(.claude, status: .key(.missing))
+        #expect(board.statuses[.claude] == .key(.missing))
+    }
+
     @Test func beginOnOneEngineLeavesTheOthersAlone() {
         var board = EngineStatusBoard()
         let macbook = board.begin(.macbook, status: .checking)
