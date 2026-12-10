@@ -120,7 +120,7 @@ struct MeetingDetail: View {
                 openEmailRecap: { showingEmailRecap = true }
             )
         }
-        .focusedSceneValue(\.meetingMenu, showingEmailRecap ? nil : menuActions)
+        .focusedSceneValue(\.meetingMenu, menuActions)
         .sheet(isPresented: $showingEmailRecap) { EmailRecapSheet(meeting: meeting, summary: summary) }
         .onReceive(player.seeks) { _ in
             if player.meetingID == meeting.id { transcriptController.following = true }
@@ -156,6 +156,7 @@ struct MeetingDetail: View {
         let engine = MeetingCommands.regenerateEngine(for: meeting, defaultEngine: model.settings.defaultEngine)
         let id = meeting.id
         return MeetingMenuActions(
+            unavailableReason: showingEmailRecap ? "Close the email recap first" : nil,
             regenerateTitle: MeetingCommands.regenerateTitle(engine),
             regenerate: .init(disabledReason: MeetingCommands.disabledReason(.regenerate, context)) {
                 model.regenerate(id, engine: engine)
