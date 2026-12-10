@@ -142,7 +142,9 @@ struct InterruptedRecordingTests {
             try settle(store, mic: .frames(4_800), system: .missing)
         }
         #expect(failure?.decision == .transcribe)
-        #expect((failure?.error as? CocoaError)?.code == .fileReadNoSuchFile)
+        let stored = #expect(throws: CocoaError.self) { try store.load(id) }
+        #expect(stored?.code == .fileReadNoSuchFile)
+        #expect((failure?.error as? CocoaError) == stored)
         #expect(store.exists(id))
     }
 }
