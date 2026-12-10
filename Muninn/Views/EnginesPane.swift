@@ -54,6 +54,7 @@ final class EngineStatusModel: ObservableObject {
         let generation = begin(.claude, status: .checking)
         let session = Self.session
         tasks[.claude] = Task { [weak self] in
+            let readBegan = ContinuousClock.now
             let read = await Task.detached { () -> KeyRead in
                 do {
                     guard let key = try secrets.get(LiveEnvironmentProbe.claudeKeyName), !key.isEmpty else { return .missing }
@@ -64,7 +65,7 @@ final class EngineStatusModel: ObservableObject {
                 }
             }.value
             guard let self, board.isCurrent(.claude, generation) else { return }
-            board.claudeTestRead(read.state)
+            board.claudeTestRead(read.state, at: readBegan)
             switch read {
             case .unreadable: finish(.claude, generation: generation, status: .key(.unreadable))
             case .missing: finish(.claude, generation: generation, status: .key(.missing))
@@ -75,14 +76,15 @@ final class EngineStatusModel: ObservableObject {
         }
     }
 
-    /// Shows what the Keychain holds and drops a Test still in flight.
+    /// Shows the key state the owner just saved or removed and drops a Test still in flight.
     func showKey(_ state: ClaudeKeyState) {
-        begin(.claude, status: .key(state))
+        cancelTask(.claude)
+        board.showClaudeKey(state, knownAt: .now)
     }
 
-    /// Shows a Claude key state the Keychain reported. It never replaces a Test's result with what the Test read itself.
-    func reportKey(_ state: ClaudeKeyState) {
-        board.reportClaudeKey(state)
+    /// Shows a Claude key state a Keychain lookup begun at `lookedUpAt` reported, unless the card learned newer.
+    func reportKey(_ state: ClaudeKeyState, lookedUpAt: ContinuousClock.Instant) {
+        board.reportClaudeKey(state, lookedUpAt: lookedUpAt)
     }
 
     /// Stops every check and clears every status, so the pane starts afresh when it appears again.
@@ -94,9 +96,13 @@ final class EngineStatusModel: ObservableObject {
 
     @discardableResult
     private func begin(_ engine: EngineKind, status: EngineStatus) -> Int {
+        cancelTask(engine)
+        return board.begin(engine, status: status)
+    }
+
+    private func cancelTask(_ engine: EngineKind) {
         tasks[engine]?.cancel()
         tasks[engine] = nil
-        return board.begin(engine, status: status)
     }
 
     private func finish(_ engine: EngineKind, generation: Int, status: EngineStatus) {
@@ -126,7 +132,7 @@ struct EnginesPane: View {
         }
         .task(id: model.settings.macbook) { statusModel.check(.macbook, settings: model.settings) }
         .task(id: model.settings.studio) { statusModel.check(.studio, settings: model.settings) }
-        .onChange(of: model.claudeKey) { _, state in statusModel.reportKey(state) }
+        .onChange(of: model.claudeKey) { _, state in statusModel.reportKey(state, lookedUpAt: model.claudeKeyLookedUpAt) }
         .onAppear(perform: model.refreshClaudeKey)
         .onDisappear(perform: statusModel.cancelAll)
     }

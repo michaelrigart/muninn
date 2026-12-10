@@ -23,69 +23,100 @@ struct EngineStatusBoardTests {
         #expect(board.statuses[.studio] == .noAddress)
     }
 
-    @Test func showingAKeyDropsAnInFlightResult() {
+    @Test func savingOrRemovingTheKeyDropsAnInFlightResult() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
-        _ = board.begin(.claude, status: .key(.missing))
+        board.showClaudeKey(.missing, knownAt: .now)
         board.finish(.claude, generation: test, status: .reachable)
         #expect(board.statuses[.claude] == .key(.missing))
     }
+
+    /// Instants a second apart, in order.
+    private let t = (0..<8).map { ContinuousClock.now + .seconds($0) }
 
     @Test func aKeyReportWithNoTestRunningIsShown() {
         var board = EngineStatusBoard()
-        board.reportClaudeKey(.saved)
+        board.reportClaudeKey(.saved, lookedUpAt: t[1])
         #expect(board.statuses[.claude] == .key(.saved))
-        board.reportClaudeKey(.missing)
+        board.reportClaudeKey(.missing, lookedUpAt: t[2])
         #expect(board.statuses[.claude] == .key(.missing))
     }
 
-    @Test func aKeyReportDuringATestLeavesItsResultWhenTheTestReadTheSame() {
+    @Test func aReportFromALookupBegunBeforeAnotherShownIsDropped() {
+        var board = EngineStatusBoard()
+        board.reportClaudeKey(.saved, lookedUpAt: t[2])
+        board.reportClaudeKey(.missing, lookedUpAt: t[1])
+        #expect(board.statuses[.claude] == .key(.saved))
+    }
+
+    @Test func aLookupBegunBeforeTheTestReadNeverReplacesItsResult() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
-        board.claudeTestRead(.saved)
-        board.reportClaudeKey(.saved)
+        board.reportClaudeKey(.saved, lookedUpAt: t[1])
         #expect(board.statuses[.claude] == .checking)
+        board.reportClaudeKey(.missing, lookedUpAt: t[2])
+        board.claudeTestRead(.saved, at: t[3])
+        board.reportClaudeKey(.missing, lookedUpAt: t[2])
         board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .reachable)
+        board.reportClaudeKey(.missing, lookedUpAt: t[0])
+        board.reportClaudeKey(.saved, lookedUpAt: t[2])
         #expect(board.statuses[.claude] == .reachable)
     }
 
-    @Test func aKeyReportAfterATestLeavesItsResultWhenTheTestReadTheSame() {
+    @Test func aKeyChangeLookedUpAfterTheTestReadTheKeyShowsOnceTheTestEnds() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
-        board.claudeTestRead(.saved)
-        board.finish(.claude, generation: test, status: .reachable)
-        board.reportClaudeKey(.saved)
-        #expect(board.statuses[.claude] == .reachable)
-    }
-
-    @Test func aKeyChangeReportedAfterATestReadTheKeyShowsOnceTheTestEnds() {
-        var board = EngineStatusBoard()
-        let test = board.begin(.claude, status: .checking)
-        board.claudeTestRead(.saved)
-        board.reportClaudeKey(.missing)
+        board.claudeTestRead(.saved, at: t[1])
+        board.reportClaudeKey(.missing, lookedUpAt: t[2])
         #expect(board.statuses[.claude] == .checking)
         board.finish(.claude, generation: test, status: .reachable)
         #expect(board.statuses[.claude] == .key(.missing))
     }
 
-    @Test func aKeyReportBeforeATestReadTheKeyGivesWayToTheRead() {
+    @Test func aKeyChangeLookedUpAfterTheReadBeganShowsEvenWhenItArrivesFirst() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
-        board.reportClaudeKey(.missing)
-        board.claudeTestRead(.saved)
+        board.reportClaudeKey(.missing, lookedUpAt: t[2])
+        board.claudeTestRead(.saved, at: t[1])
         board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .key(.missing))
+    }
+
+    @Test func aLookupAfterTheReadThatAgreesWithItLeavesTheResult() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.saved, at: t[1])
+        board.reportClaudeKey(.saved, lookedUpAt: t[2])
+        board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .reachable)
+        board.reportClaudeKey(.saved, lookedUpAt: t[3])
         #expect(board.statuses[.claude] == .reachable)
     }
 
-    @Test func savingOrRemovingTheKeyDropsAReportHeldDuringATest() {
+    @Test func savingOrRemovingTheKeyOutranksEveryEarlierLookup() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
-        board.claudeTestRead(.saved)
-        board.reportClaudeKey(.missing)
-        _ = board.begin(.claude, status: .key(.saved))
+        board.claudeTestRead(.saved, at: t[1])
+        board.reportClaudeKey(.missing, lookedUpAt: t[2])
+        board.showClaudeKey(.saved, knownAt: t[4])
         board.finish(.claude, generation: test, status: .reachable)
-        #expect(board.statuses[.claude] == .key(.saved))
-        board.reportClaudeKey(.saved)
+        let retest = board.begin(.claude, status: .checking)
+        board.finish(.claude, generation: retest, status: .reachable)
+        #expect(board.statuses[.claude] == .reachable)
+        board.reportClaudeKey(.missing, lookedUpAt: t[3])
+        #expect(board.statuses[.claude] == .reachable)
+        board.reportClaudeKey(.missing, lookedUpAt: t[5])
+        #expect(board.statuses[.claude] == .key(.missing))
+    }
+
+    @Test func aRemovedKeySavedAgainElsewhereShows() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.saved, at: t[1])
+        board.finish(.claude, generation: test, status: .reachable)
+        board.showClaudeKey(.missing, knownAt: t[2])
+        board.reportClaudeKey(.saved, lookedUpAt: t[3])
         #expect(board.statuses[.claude] == .key(.saved))
     }
 

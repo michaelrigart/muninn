@@ -148,6 +148,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var speechModels: [SpeechModelPreparation] = []
     /// Whether a Claude API key is stored, or whether the Keychain couldn't be read to tell.
     @Published private(set) var claudeKey = ClaudeKeyState.missing
+    /// When the lookup that `claudeKey` comes from began.
+    private(set) var claudeKeyLookedUpAt = ContinuousClock.now
     var claudeKeyPresent: Bool { claudeKey == .saved }
     @Published var sidebarFilter = SidebarFilter.all
     @Published var settingsTab = SettingsTab.engines
@@ -310,8 +312,10 @@ final class AppModel: ObservableObject {
 
     /// Checks the Claude key's presence in the Keychain again; called when it may have changed. The check runs off the
     /// main actor and reads no key data, so a Keychain access prompt can't freeze the interface. An error is `.unreadable`.
+    /// A check that began before the one `claudeKey` comes from changes nothing.
     func refreshClaudeKey() {
         let secrets = self.secrets
+        let startedAt = ContinuousClock.now
         Task { [weak self] in
             let state = await Task.detached { () -> ClaudeKeyState in
                 do {
@@ -321,8 +325,9 @@ final class AppModel: ObservableObject {
                     return .unreadable
                 }
             }.value
-            guard let self, claudeKey != state else { return }
-            claudeKey = state
+            guard let self, startedAt > claudeKeyLookedUpAt else { return }
+            claudeKeyLookedUpAt = startedAt
+            if claudeKey != state { claudeKey = state }
         }
     }
 
