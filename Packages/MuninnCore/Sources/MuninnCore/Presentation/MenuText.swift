@@ -3,10 +3,10 @@ import Foundation
 public enum MenuText {
     private static let trimmed = CharacterSet(charactersIn: " ,.;:·")
 
-    /// The text as one menu line of at most `limit` characters: every run of white space, line breaks included, becomes
-    /// one space; then the text is cut after the last whole word that fits, then "…".
+    /// The text as one menu line of at most `limit` characters: each line break, with the spaces around it, becomes one
+    /// space; then the text is cut after the last whole word that fits, then "…".
     public static func oneLine(_ text: String, limit: Int = 48) -> String {
-        let text = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let text = text.contains(where: \.isNewline) ? joinedLines(text) : text
         guard text.count > limit else { return text }
         let head = text.prefix(max(limit - 1, 0))
         let next = text[text.index(text.startIndex, offsetBy: head.count)]
@@ -18,5 +18,12 @@ public enum MenuText {
             kept = kept.dropLast()
         }
         return kept + "…"
+    }
+
+    private static func joinedLines(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 }

@@ -29,9 +29,14 @@ struct MenuTextTests {
         #expect(MenuText.oneLine(word) == String(repeating: "a", count: 47) + "…")
     }
 
-    @Test func lineBreaksAndRunsOfSpaceBecomeOneSpace() {
+    @Test func aLineBreakAndTheSpaceAroundItBecomeOneSpace() {
         #expect(MenuText.oneLine("Acme sync\nQ4 planning") == "Acme sync Q4 planning")
-        #expect(MenuText.oneLine("  Acme \r\n\t sync\u{2028}notes  ") == "Acme sync notes")
+        #expect(MenuText.oneLine("Acme \r\n\t sync\u{2028}notes\n\nend") == "Acme sync notes end")
         #expect(MenuText.oneLine("Alpha\nbeta gamma delta", limit: 13) == "Alpha beta…")
+    }
+
+    @Test func aTitleOnOneLineKeepsItsSpacing() {
+        #expect(MenuText.oneLine("Acme  Q4 ") == "Acme  Q4 ")
+        #expect(MenuText.oneLine(" Acme\tQ4") == " Acme\tQ4")
     }
 }
