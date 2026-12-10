@@ -15,6 +15,8 @@ struct MeetingMenuActions {
     var playPause: Item
     var find: Item
     var moveToTrash: Item
+    /// Why no item can run now, whatever its own reason; nil leaves each item to its own.
+    var unavailableReason: String?
 }
 
 extension FocusedValues {

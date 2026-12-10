@@ -54,6 +54,9 @@ struct MeetingsCommands: Commands {
     let model: AppModel
     @FocusedValue(\.meetingMenu) private var actions
 
+    /// Why every item is unavailable when no meeting publishes its actions: none is selected, or another window is in front.
+    private static let noMeeting = "Needs the Meetings window in front with a meeting selected"
+
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Button("Reload") { model.reloadMeetings() }
@@ -77,12 +80,18 @@ struct MeetingsCommands: Commands {
     }
 
     private func menuItem(_ title: String, _ item: MeetingMenuActions.Item?) -> some View {
-        Button(title) {
+        let reason = reason(item)
+        return Button(title) {
             if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
             item?.run()
         }
-            .disabled(item == nil || item?.disabledReason != nil)
-            .help(ifPresent: item?.disabledReason)
+            .disabled(reason != nil)
+            .help(ifPresent: reason)
+    }
+
+    private func reason(_ item: MeetingMenuActions.Item?) -> String? {
+        guard let actions, let item else { return Self.noMeeting }
+        return actions.unavailableReason ?? item.disabledReason
     }
 }
 
