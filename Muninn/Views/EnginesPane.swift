@@ -6,7 +6,8 @@ import SwiftUI
 private let logger = Logger(subsystem: AppIdentity.bundleIdentifier, category: "engines")
 
 /// What each engine's card shows, with the tasks that fill it. The board drops results that are no longer current: a
-/// newer check, a Claude key change or leaving the pane makes older results stale.
+/// newer check, saving or removing the Claude key, or leaving the pane makes older results stale. A Keychain presence
+/// check never writes the board, so it can't replace a Claude Test or its result.
 @MainActor
 final class EngineStatusModel: ObservableObject {
     @Published private var board = EngineStatusBoard()
@@ -66,7 +67,7 @@ final class EngineStatusModel: ObservableObject {
         }
     }
 
-    /// Shows what the Keychain holds and drops a Test still in flight.
+    /// Shows the key state the owner's save or remove left, and drops a Test still in flight.
     func showKey(_ state: ClaudeKeyState) {
         begin(.claude, status: .key(state))
     }
@@ -112,7 +113,6 @@ struct EnginesPane: View {
         }
         .task(id: model.settings.macbook) { statusModel.check(.macbook, settings: model.settings) }
         .task(id: model.settings.studio) { statusModel.check(.studio, settings: model.settings) }
-        .onChange(of: model.claudeKey) { _, state in statusModel.showKey(state) }
         .onAppear(perform: model.refreshClaudeKey)
         .onDisappear(perform: statusModel.cancelAll)
     }
