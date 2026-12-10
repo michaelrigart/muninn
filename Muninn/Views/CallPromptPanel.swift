@@ -81,7 +81,8 @@ final class PanelHost<Content: View> {
     private let moveDebouncer = Debouncer()
     private var placed = false
     private var adjusting = false
-    private var movePending = false
+    /// Where the owner's last move left the panel, until it is saved.
+    private var movedTo: NSPoint?
     private var screensChangedAt: Date?
     private var moveObserver: NSObjectProtocol?
     private var screensObserver: NSObjectProtocol?
@@ -147,22 +148,23 @@ final class PanelHost<Content: View> {
 
     private func screensChanged() {
         screensChangedAt = Date()
-        movePending = false
+        movedTo = nil
         moveDebouncer.cancel()
     }
 
     private func panelMoved() {
         guard !adjusting, panel.isVisible else { return }
         if let screensChangedAt, Date().timeIntervalSince(screensChangedAt) < Self.settleAfterDisplayChange { return }
-        movePending = true
+        movedTo = currentTopLeft
         moveDebouncer.schedule { [weak self] in self?.saveMove() }
     }
 
+    /// Saves where the owner moved the panel, not where it is now: `fit` may have moved it since to keep it on screen.
     private func saveMove() {
-        guard movePending else { return }
-        movePending = false
+        guard let movedTo else { return }
+        self.movedTo = nil
         guard panel.isVisible else { return }
-        onUserMove?(currentTopLeft)
+        onUserMove?(movedTo)
     }
 }
 
