@@ -7,7 +7,8 @@ import SwiftUI
 final class SignInFlow: ObservableObject {
     enum Phase {
         case starting
-        case waiting(DeviceCodePrompt, expiresAt: Date)
+        /// The code's deadline is on the continuous clock, so moving the Mac's clock doesn't change its countdown.
+        case waiting(DeviceCodePrompt, expiresAt: ContinuousClock.Instant)
         case finishing
         case done([String])
         case failed(Problem)
@@ -49,7 +50,7 @@ final class SignInFlow: ObservableObject {
         let tokens: TokenSet
         do {
             let prompt = try await authenticator.start()
-            phase = .waiting(prompt, expiresAt: Date().addingTimeInterval(TimeInterval(prompt.expiresIn)))
+            phase = .waiting(prompt, expiresAt: .now + .seconds(prompt.expiresIn))
             tokens = try await authenticator.poll(prompt)
         } catch {
             fail(error)
@@ -143,8 +144,8 @@ struct SignInSheet: View {
                         return NSPasteboard.general.setString(prompt.userCode, forType: .string)
                     }
                 }
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(SignInText.expiry(remaining: expiresAt.timeIntervalSince(context.date)))
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(SignInText.expiry(remaining: ContinuousClock.now.duration(to: expiresAt) / .seconds(1)))
                         .font(Theme.meta)
                         .foregroundStyle(Theme.secondaryText)
                 }
