@@ -8,7 +8,7 @@ struct MeetingMenuActions {
     }
 
     /// Why the whole menu is unavailable when no meeting's actions are published.
-    static let noMeetingReason = "Select a meeting in the Meetings window"
+    static let noMeetingReason = "Needs the Meetings window in front with a meeting selected"
 
     /// Why every item is unavailable, over each item's own reason.
     var unavailableReason: String?
