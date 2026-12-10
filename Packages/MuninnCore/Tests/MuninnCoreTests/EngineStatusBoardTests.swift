@@ -83,6 +83,25 @@ struct EngineStatusBoardTests {
         #expect(board.statuses[.claude] == .key(.missing))
     }
 
+    @Test func aTestWaitsForTheNewestLookupNotTheLastToArrive() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.saved, at: t[1])
+        board.reportClaudeKey(.missing, lookedUpAt: t[3])
+        board.reportClaudeKey(.saved, lookedUpAt: t[2])
+        board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .key(.missing))
+    }
+
+    @Test func aLookupAfterTheTestThatDisagreesWithItsReadShows() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.missing, at: t[1])
+        board.finish(.claude, generation: test, status: .key(.missing))
+        board.reportClaudeKey(.saved, lookedUpAt: t[2])
+        #expect(board.statuses[.claude] == .key(.saved))
+    }
+
     @Test func aLookupAfterTheReadThatAgreesWithItLeavesTheResult() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
