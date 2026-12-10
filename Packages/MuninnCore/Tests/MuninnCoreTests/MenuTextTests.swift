@@ -28,4 +28,10 @@ struct MenuTextTests {
         let word = String(repeating: "a", count: 60)
         #expect(MenuText.oneLine(word) == String(repeating: "a", count: 47) + "…")
     }
+
+    @Test func lineBreaksAndRunsOfSpaceBecomeOneSpace() {
+        #expect(MenuText.oneLine("Acme sync\nQ4 planning") == "Acme sync Q4 planning")
+        #expect(MenuText.oneLine("  Acme \r\n\t sync\u{2028}notes  ") == "Acme sync notes")
+        #expect(MenuText.oneLine("Alpha\nbeta gamma delta", limit: 13) == "Alpha beta…")
+    }
 }
