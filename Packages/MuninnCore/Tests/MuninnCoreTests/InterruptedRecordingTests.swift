@@ -114,7 +114,7 @@ struct InterruptedRecordingTests {
         }
         #expect(kept.status == .failed(Problems.recordingUnreadable(.quit, details: ProblemDetails(stage: .recording))))
         #expect(kept.endedAt == startedAt + 10)
-        #expect(store.exists(id))
+        #expect(try store.load(id) == kept)
     }
 
     @Test func keepsAnUnreadableTrackBesideAudioAndExplainsTheEarlyEnd() throws {
@@ -129,7 +129,7 @@ struct InterruptedRecordingTests {
         }
         #expect(kept.status == .failed(Problems.recordingUnreadable(.endedBeforeStart, details: ProblemDetails(stage: .recording))))
         #expect(kept.endedAt == startedAt + 20)
-        #expect(store.exists(id))
+        #expect(try store.load(id) == kept)
     }
 
     @Test func throwsTheDecisionWhenTheMeetingFileIsMissing() throws {
@@ -142,6 +142,9 @@ struct InterruptedRecordingTests {
             try settle(store, mic: .frames(4_800), system: .missing)
         }
         #expect(failure?.decision == .transcribe)
+        let stored = #expect(throws: CocoaError.self) { try store.load(id) }
+        #expect(stored?.code == .fileReadNoSuchFile)
+        #expect((failure?.error as? CocoaError) == stored)
         #expect(store.exists(id))
     }
 }

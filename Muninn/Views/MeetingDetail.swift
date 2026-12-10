@@ -120,7 +120,7 @@ struct MeetingDetail: View {
                 openEmailRecap: { showingEmailRecap = true }
             )
         }
-        .focusedSceneValue(\.meetingMenu, showingEmailRecap ? nil : menuActions)
+        .focusedSceneValue(\.meetingMenu, menuActions)
         .sheet(isPresented: $showingEmailRecap) { EmailRecapSheet(meeting: meeting, summary: summary) }
         .onReceive(player.seeks) { _ in
             if player.meetingID == meeting.id { transcriptController.following = true }
@@ -176,7 +176,8 @@ struct MeetingDetail: View {
             },
             moveToTrash: .init(disabledReason: MeetingCommands.disabledReason(.moveToTrash, context)) {
                 model.trashMeeting(id)
-            }
+            },
+            unavailableReason: showingEmailRecap ? "Close the email recap first" : nil
         )
     }
 

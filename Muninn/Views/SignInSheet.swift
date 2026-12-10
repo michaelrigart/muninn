@@ -7,7 +7,7 @@ import SwiftUI
 final class SignInFlow: ObservableObject {
     enum Phase {
         case starting
-        case waiting(DeviceCodePrompt, expiresAt: Date)
+        case waiting(DeviceCodePrompt, expiresAt: ContinuousClock.Instant)
         case finishing
         case done([String])
         case failed(Problem)
@@ -49,7 +49,7 @@ final class SignInFlow: ObservableObject {
         let tokens: TokenSet
         do {
             let prompt = try await authenticator.start()
-            phase = .waiting(prompt, expiresAt: Date().addingTimeInterval(TimeInterval(prompt.expiresIn)))
+            phase = .waiting(prompt, expiresAt: .now + .seconds(prompt.expiresIn))
             tokens = try await authenticator.poll(prompt)
         } catch {
             fail(error)
@@ -143,11 +143,7 @@ struct SignInSheet: View {
                         return NSPasteboard.general.setString(prompt.userCode, forType: .string)
                     }
                 }
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(SignInText.expiry(remaining: expiresAt.timeIntervalSince(context.date)))
-                        .font(Theme.meta)
-                        .foregroundStyle(Theme.secondaryText)
-                }
+                CodeExpiry(expiresAt: expiresAt)
                 Button(prompt.verificationURI.absoluteString) {
                     NSWorkspace.shared.open(prompt.verificationURI)
                 }
@@ -182,5 +178,23 @@ struct SignInSheet: View {
             Text(text).foregroundStyle(Theme.secondaryText)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// How long the code has left, measured and updated on the continuous clock, so setting the Mac's clock changes neither.
+private struct CodeExpiry: View {
+    let expiresAt: ContinuousClock.Instant
+    @State private var now = ContinuousClock.now
+
+    var body: some View {
+        Text(SignInText.expiry(remaining: now.duration(to: expiresAt) / .seconds(1)))
+            .font(Theme.meta)
+            .foregroundStyle(Theme.secondaryText)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    now = .now
+                }
+            }
     }
 }

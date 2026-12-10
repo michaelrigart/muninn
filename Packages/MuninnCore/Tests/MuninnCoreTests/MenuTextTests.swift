@@ -24,6 +24,17 @@ struct MenuTextTests {
         #expect(MenuText.oneLine("Alpha beta · gamma delta", limit: 14) == "Alpha beta…")
     }
 
+    @Test func lineBreaksBecomeSingleSpacesBetweenTrimmedLines() {
+        #expect(MenuText.oneLine("Acme sync\nQ3 plan") == "Acme sync Q3 plan")
+        #expect(MenuText.oneLine("  Acme  sync \r\n\n\t Q3 plan \u{2028}") == "Acme  sync Q3 plan")
+        let long = "The call audio stopped, so only your\nmicrophone was saved for this meeting"
+        #expect(MenuText.oneLine(long) == "The call audio stopped, so only your microphone…")
+    }
+
+    @Test func aOneLineTextKeepsItsSpacing() {
+        #expect(MenuText.oneLine("  Acme  sync ") == "  Acme  sync ")
+    }
+
     @Test func aSingleLongWordKeepsItsFirstCharacters() {
         let word = String(repeating: "a", count: 60)
         #expect(MenuText.oneLine(word) == String(repeating: "a", count: 47) + "…")

@@ -77,12 +77,12 @@ final class PanelHost<Content: View> {
     private let hosting: FirstMouseHostingView<Content>
     private let place: (NSSize) -> NSPoint
     private let onUserMove: ((NSPoint) -> Void)?
-    private static var settleAfterDisplayChange: TimeInterval { 2 }
+    private static var settleAfterDisplayChange: Duration { .seconds(2) }
     private let moveDebouncer = Debouncer()
     private var placed = false
     private var adjusting = false
-    private var movePending = false
-    private var screensChangedAt: Date?
+    private var movedTo: NSPoint?
+    private var screensChangedAt: ContinuousClock.Instant?
     private var moveObserver: NSObjectProtocol?
     private var screensObserver: NSObjectProtocol?
 
@@ -146,23 +146,24 @@ final class PanelHost<Content: View> {
     }
 
     private func screensChanged() {
-        screensChangedAt = Date()
-        movePending = false
+        screensChangedAt = .now
+        movedTo = nil
         moveDebouncer.cancel()
     }
 
     private func panelMoved() {
         guard !adjusting, panel.isVisible else { return }
-        if let screensChangedAt, Date().timeIntervalSince(screensChangedAt) < Self.settleAfterDisplayChange { return }
-        movePending = true
+        if let screensChangedAt, screensChangedAt.duration(to: .now) < Self.settleAfterDisplayChange { return }
+        movedTo = currentTopLeft
         moveDebouncer.schedule { [weak self] in self?.saveMove() }
     }
 
+    /// Saves where the owner last moved the panel, not where `fit` may have moved it since.
     private func saveMove() {
-        guard movePending else { return }
-        movePending = false
+        guard let point = movedTo else { return }
+        movedTo = nil
         guard panel.isVisible else { return }
-        onUserMove?(currentTopLeft)
+        onUserMove?(point)
     }
 }
 
