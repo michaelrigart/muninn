@@ -3,8 +3,8 @@ import Foundation
 public enum MenuText {
     private static let trimmed = CharacterSet(charactersIn: " ,.;:·")
 
-    /// The text as one menu line of at most `limit` characters: each line break, with the spaces around it, becomes one
-    /// space; then the text is cut after the last whole word that fits, then "…".
+    /// The text as one menu line of at most `limit` characters. Text with line breaks becomes its non-empty lines,
+    /// trimmed and joined by single spaces; then the text is cut after the last whole word that fits, then "…".
     public static func oneLine(_ text: String, limit: Int = 48) -> String {
         let text = text.contains(where: \.isNewline) ? joinedLines(text) : text
         guard text.count > limit else { return text }
