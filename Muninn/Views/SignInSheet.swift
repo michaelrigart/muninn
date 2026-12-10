@@ -144,7 +144,7 @@ struct SignInSheet: View {
                         return NSPasteboard.general.setString(prompt.userCode, forType: .string)
                     }
                 }
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                TimelineView(.animation(minimumInterval: 1)) { _ in
                     Text(SignInText.expiry(remaining: ContinuousClock.now.duration(to: expiresAt) / .seconds(1)))
                         .font(Theme.meta)
                         .foregroundStyle(Theme.secondaryText)
