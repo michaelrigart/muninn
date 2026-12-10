@@ -148,8 +148,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var speechModels: [SpeechModelPreparation] = []
     /// Whether a Claude API key is stored, or whether the Keychain couldn't be read to tell.
     @Published private(set) var claudeKey = ClaudeKeyState.missing
-    /// When the lookup that `claudeKey` comes from began.
-    private(set) var claudeKeyLookedUpAt = ContinuousClock.now
+    /// When the check that `claudeKey` comes from began.
+    private var claudeKeyCheckedAt = ContinuousClock.now
+    /// Every check of the Claude key's presence newer than the last, as it ends, also when the state is unchanged.
+    let claudeKeyChecks = PassthroughSubject<ClaudeKeyCheck, Never>()
     var claudeKeyPresent: Bool { claudeKey == .saved }
     @Published var sidebarFilter = SidebarFilter.all
     @Published var settingsTab = SettingsTab.engines
@@ -325,9 +327,10 @@ final class AppModel: ObservableObject {
                     return .unreadable
                 }
             }.value
-            guard let self, startedAt > claudeKeyLookedUpAt else { return }
-            claudeKeyLookedUpAt = startedAt
+            guard let self, startedAt > claudeKeyCheckedAt else { return }
+            claudeKeyCheckedAt = startedAt
             if claudeKey != state { claudeKey = state }
+            claudeKeyChecks.send(ClaudeKeyCheck(state: state, startedAt: startedAt))
         }
     }
 
@@ -700,4 +703,10 @@ final class AppModel: ObservableObject {
             await pipeline.regenerate(id, engine: engine)
         }
     }
+}
+
+/// A check of the Claude key's presence in the Keychain: what it found and when it began.
+struct ClaudeKeyCheck {
+    let state: ClaudeKeyState
+    let startedAt: ContinuousClock.Instant
 }

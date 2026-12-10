@@ -82,7 +82,7 @@ final class EngineStatusModel: ObservableObject {
         board.showClaudeKey(state, knownAt: .now)
     }
 
-    /// Shows a Claude key state a Keychain lookup begun at `lookedUpAt` reported, unless the card learned newer.
+    /// Shows a Claude key state a Keychain check begun at `lookedUpAt` found, unless the card learned newer.
     func reportKey(_ state: ClaudeKeyState, lookedUpAt: ContinuousClock.Instant) {
         board.reportClaudeKey(state, lookedUpAt: lookedUpAt)
     }
@@ -132,7 +132,7 @@ struct EnginesPane: View {
         }
         .task(id: model.settings.macbook) { statusModel.check(.macbook, settings: model.settings) }
         .task(id: model.settings.studio) { statusModel.check(.studio, settings: model.settings) }
-        .onChange(of: model.claudeKey) { _, state in statusModel.reportKey(state, lookedUpAt: model.claudeKeyLookedUpAt) }
+        .onReceive(model.claudeKeyChecks) { check in statusModel.reportKey(check.state, lookedUpAt: check.startedAt) }
         .onAppear(perform: model.refreshClaudeKey)
         .onDisappear(perform: statusModel.cancelAll)
     }
