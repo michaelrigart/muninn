@@ -31,23 +31,62 @@ struct EngineStatusBoardTests {
         #expect(board.statuses[.claude] == .key(.missing))
     }
 
-    @Test func aKeyStateSeenWhileATestRunsLeavesTheTestAlone() {
+    @Test func aKeyReportWithNoTestRunningIsShown() {
+        var board = EngineStatusBoard()
+        board.reportClaudeKey(.saved)
+        #expect(board.statuses[.claude] == .key(.saved))
+        board.reportClaudeKey(.missing)
+        #expect(board.statuses[.claude] == .key(.missing))
+    }
+
+    @Test func aKeyReportDuringATestLeavesItsResultWhenTheTestReadTheSame() {
         var board = EngineStatusBoard()
         let test = board.begin(.claude, status: .checking)
-        board.showUnlessChecking(.claude, status: .key(.saved))
+        board.claudeTestRead(.saved)
+        board.reportClaudeKey(.saved)
         #expect(board.statuses[.claude] == .checking)
         board.finish(.claude, generation: test, status: .reachable)
         #expect(board.statuses[.claude] == .reachable)
     }
 
-    @Test func aKeyStateSeenWithNoTestRunningIsShown() {
+    @Test func aKeyReportAfterATestLeavesItsResultWhenTheTestReadTheSame() {
         var board = EngineStatusBoard()
-        board.showUnlessChecking(.claude, status: .key(.saved))
-        #expect(board.statuses[.claude] == .key(.saved))
         let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.saved)
         board.finish(.claude, generation: test, status: .reachable)
-        board.showUnlessChecking(.claude, status: .key(.missing))
+        board.reportClaudeKey(.saved)
+        #expect(board.statuses[.claude] == .reachable)
+    }
+
+    @Test func aKeyChangeReportedAfterATestReadTheKeyShowsOnceTheTestEnds() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.saved)
+        board.reportClaudeKey(.missing)
+        #expect(board.statuses[.claude] == .checking)
+        board.finish(.claude, generation: test, status: .reachable)
         #expect(board.statuses[.claude] == .key(.missing))
+    }
+
+    @Test func aKeyReportBeforeATestReadTheKeyGivesWayToTheRead() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.reportClaudeKey(.missing)
+        board.claudeTestRead(.saved)
+        board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .reachable)
+    }
+
+    @Test func savingOrRemovingTheKeyDropsAReportHeldDuringATest() {
+        var board = EngineStatusBoard()
+        let test = board.begin(.claude, status: .checking)
+        board.claudeTestRead(.saved)
+        board.reportClaudeKey(.missing)
+        _ = board.begin(.claude, status: .key(.saved))
+        board.finish(.claude, generation: test, status: .reachable)
+        #expect(board.statuses[.claude] == .key(.saved))
+        board.reportClaudeKey(.saved)
+        #expect(board.statuses[.claude] == .key(.saved))
     }
 
     @Test func beginOnOneEngineLeavesTheOthersAlone() {

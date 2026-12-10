@@ -26,6 +26,14 @@ final class EngineStatusModel: ObservableObject {
 
     private enum KeyRead: Sendable {
         case key(String), missing, unreadable
+
+        var state: ClaudeKeyState {
+            switch self {
+            case .key: .saved
+            case .missing: .missing
+            case .unreadable: .unreadable
+            }
+        }
     }
 
     /// Checks This Mac or the Network Mac against its model server.
@@ -56,6 +64,7 @@ final class EngineStatusModel: ObservableObject {
                 }
             }.value
             guard let self, board.isCurrent(.claude, generation) else { return }
+            board.claudeTestRead(read.state)
             switch read {
             case .unreadable: finish(.claude, generation: generation, status: .key(.unreadable))
             case .missing: finish(.claude, generation: generation, status: .key(.missing))
@@ -71,9 +80,9 @@ final class EngineStatusModel: ObservableObject {
         begin(.claude, status: .key(state))
     }
 
-    /// Shows a Claude key state the Keychain reported, unless a Test is running: the Test reads the key itself.
-    func showKeyUnlessTesting(_ state: ClaudeKeyState) {
-        board.showUnlessChecking(.claude, status: .key(state))
+    /// Shows a Claude key state the Keychain reported. It never replaces a Test's result with what the Test read itself.
+    func reportKey(_ state: ClaudeKeyState) {
+        board.reportClaudeKey(state)
     }
 
     /// Stops every check and clears every status, so the pane starts afresh when it appears again.
@@ -117,7 +126,7 @@ struct EnginesPane: View {
         }
         .task(id: model.settings.macbook) { statusModel.check(.macbook, settings: model.settings) }
         .task(id: model.settings.studio) { statusModel.check(.studio, settings: model.settings) }
-        .onChange(of: model.claudeKey) { _, state in statusModel.showKeyUnlessTesting(state) }
+        .onChange(of: model.claudeKey) { _, state in statusModel.reportKey(state) }
         .onAppear(perform: model.refreshClaudeKey)
         .onDisappear(perform: statusModel.cancelAll)
     }
